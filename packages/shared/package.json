@@ -1,0 +1,11 @@
+{
+  "name": "@aws-gamify/shared",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./constants": "./constants.js",
+    "./sanitize": "./sanitize.js",
+    "./scoring": "./scoring.js"
+  }
+}

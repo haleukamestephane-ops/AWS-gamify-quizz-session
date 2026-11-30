@@ -1,0 +1,20 @@
+{
+  "name": "aws-gamify-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/backend",
+    "packages/frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm --workspace=@aws-gamify/backend run dev",
+    "dev:frontend": "npm --workspace=@aws-gamify/frontend run dev",
+    "build": "npm --workspace=@aws-gamify/frontend run build",
+    "test": "node --test packages/shared/scoring.test.js packages/backend/gameEngine.test.js",
+    "load-test": "node scripts/load-test.mjs",
+    "start": "node packages/backend/server.js"
+  }
+}

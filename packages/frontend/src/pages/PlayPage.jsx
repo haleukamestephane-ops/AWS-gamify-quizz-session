@@ -1,0 +1,362 @@
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { SESSION_STATES, SYMBOLS, TIMING } from '@aws-gamify/shared';
+import { apiFetch, getStoredPlayerSession, savePlayerSession } from '../lib/api.js';
+import { useQuizSocket } from '../lib/useQuizSocket.js';
+import { SymbolIcon } from '../components/SymbolIcon.jsx';
+
+export default function PlayPage() {
+  const { sessionId } = useParams();
+  const [playerSession, setPlayerSession] = useState(() => getStoredPlayerSession(sessionId));
+  const [nicknameInput, setNicknameInput] = useState('');
+  const [regError, setRegError] = useState('');
+  const [registering, setRegistering] = useState(false);
+
+  const [lobby, setLobby] = useState(null);
+  const [lobbyError, setLobbyError] = useState('');
+  const [localLockedSymbol, setLocalLockedSymbol] = useState(null);
+
+  // Request Screen Wake Lock so phones stay awake in the auditorium
+  useEffect(() => {
+    let sentinel = null;
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+          sentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake lock unsupported or denied — ignore gracefully
+      }
+    };
+
+    requestWakeLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (sentinel) {
+        sentinel.release().catch(() => {});
+      }
+    };
+  }, []);
+
+  const hasToken = Boolean(playerSession?.sessionToken);
+  const lobbyLeftOpen = Boolean(
+    lobby &&
+      lobby.state !== SESSION_STATES.DRAFT &&
+      lobby.state !== SESSION_STATES.LOBBY_OPEN,
+  );
+
+  // Poll /lobby every 5s ONLY until lobby freezes (never keep idle WS open in LOBBY_OPEN)
+  useEffect(() => {
+    if (lobbyLeftOpen) return undefined;
+    let active = true;
+
+    const pollLobby = async () => {
+      try {
+        const data = await apiFetch(`/api/sessions/${sessionId}/lobby`);
+        if (active) {
+          setLobby(data);
+          setLobbyError('');
+        }
+      } catch (err) {
+        if (active) setLobbyError(err.message || 'Room not found');
+      }
+    };
+
+    pollLobby();
+    const timer = setInterval(pollLobby, TIMING.LOBBY_POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [sessionId, lobbyLeftOpen]);
+
+  const wsEnabled = hasToken && lobbyLeftOpen;
+
+  const { status, gameState, answerAck, lastError, sendMessage, getElapsedMs } = useQuizSocket({
+    enabled: wsEnabled,
+    urlQuery: playerSession?.sessionToken
+      ? `token=${encodeURIComponent(playerSession.sessionToken)}`
+      : '',
+  });
+
+  // Reset local tap lock when advancing to a new question
+  useEffect(() => {
+    setLocalLockedSymbol(null);
+  }, [gameState?.questionIndex, gameState?.state]);
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    setRegError('');
+    if (!nicknameInput.trim()) {
+      setRegError('Please enter a nickname');
+      return;
+    }
+
+    setRegistering(true);
+    try {
+      const reg = await apiFetch(`/api/sessions/${sessionId}/register`, {
+        method: 'POST',
+        body: JSON.stringify({ nickname: nicknameInput.trim() }),
+      });
+      const stored = {
+        playerId: reg.playerId,
+        nickname: reg.nickname,
+        sessionToken: reg.sessionToken,
+      };
+      savePlayerSession(sessionId, stored);
+      setPlayerSession(stored);
+    } catch (err) {
+      if (err.message === 'REGISTRATION_CLOSED') {
+        setRegError('Registration is closed. Only players who joined in the lobby can play.');
+      } else if (err.message === 'NICKNAME_TAKEN') {
+        setRegError('This nickname is already taken. Please choose another one.');
+      } else {
+        setRegError(err.message || 'Could not register.');
+      }
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  const handleSymbolTap = (symbolId) => {
+    if (localLockedSymbol || answerAck?.received) return;
+    if (gameState?.state !== SESSION_STATES.QUESTION_ACTIVE) return;
+
+    if (navigator.vibrate) {
+      navigator.vibrate(40);
+    }
+
+    const timeElapsedMs = Math.max(100, getElapsedMs());
+    setLocalLockedSymbol(symbolId);
+
+    sendMessage({
+      action: 'SUBMIT_ANSWER',
+      sessionId,
+      questionIndex: gameState.questionIndex,
+      selectedSymbol: symbolId,
+      timeElapsedMs,
+    });
+  };
+
+  // Unregistered Player Screen
+  if (!hasToken) {
+    return (
+      <main className="play-shell">
+        <header className="play-header">
+          <span className="badge">Player Controller</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            {lobby?.joinCode ? `Code: ${lobby.joinCode}` : sessionId}
+          </span>
+        </header>
+        <section className="play-center-screen">
+          <h1 style={{ margin: 0, fontSize: '1.75rem' }}>
+            {lobby?.title || 'Join AWS Live Quiz'}
+          </h1>
+          {lobbyError ? (
+            <div className="error-banner" style={{ width: '100%', maxWidth: 360 }}>
+              {lobbyError}
+            </div>
+          ) : (
+            <form
+              onSubmit={handleRegister}
+              style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <input
+                className="input"
+                placeholder="Choose a nickname (max 18)"
+                maxLength={18}
+                value={nicknameInput}
+                onChange={(e) => setNicknameInput(e.target.value)}
+                autoFocus
+              />
+              {regError && <div className="error-banner">{regError}</div>}
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={registering || (lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN)}
+              >
+                {registering
+                  ? 'Joining...'
+                  : lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN
+                    ? lobby.state === SESSION_STATES.DRAFT
+                      ? 'Waiting for Host to Open Room...'
+                      : 'Quiz Already Started'
+                    : 'Join Quiz'}
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const activeState = gameState?.state || lobby?.state || SESSION_STATES.LOBBY_OPEN;
+  const personal = gameState?.personal || {};
+  const lockedChoice = answerAck?.lockedSymbol || localLockedSymbol || personal.selectedSymbol;
+
+  return (
+    <main className="play-shell">
+      <header className="play-header">
+        <div style={{ fontWeight: 800 }}>{playerSession.nickname}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {typeof personal.totalScore === 'number' && (
+            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--aws-orange)' }}>
+              {personal.totalScore.toLocaleString()} pts
+            </span>
+          )}
+          <span
+            className={`badge ${
+              !wsEnabled
+                ? ''
+                : status === 'connected'
+                  ? 'badge-live'
+                  : 'badge-warn'
+            }`}
+          >
+            {!wsEnabled
+              ? 'Waiting Room'
+              : status === 'connected'
+                ? 'Connected'
+                : 'Reconnecting...'}
+          </span>
+        </div>
+      </header>
+
+      {lastError && (
+        <div className="error-banner" style={{ margin: '8px 14px 0', borderRadius: 10 }}>
+          {lastError}
+        </div>
+      )}
+
+      {(activeState === SESSION_STATES.DRAFT || activeState === SESSION_STATES.LOBBY_OPEN) && (
+        <section className="play-center-screen">
+          <span className="badge badge-live">You&apos;re In!</span>
+          <h2 style={{ margin: 0, fontSize: '1.8rem' }}>Watch the Stage Screen</h2>
+          <p style={{ color: 'var(--text-muted)', maxWidth: 320, margin: 0 }}>
+            Your seat is reserved. Keep your phone awake—buttons will unlock automatically when the host starts.
+          </p>
+        </section>
+      )}
+
+      {(activeState === SESSION_STATES.LOBBY_FROZEN ||
+        activeState === SESSION_STATES.QUESTION_PREVIEW) && (
+        <section className="play-center-screen">
+          <span className="badge">
+            {activeState === SESSION_STATES.QUESTION_PREVIEW
+              ? `Question ${(gameState?.questionIndex ?? 0) + 1} / ${gameState?.totalQuestions || 0}`
+              : 'Starting Soon'}
+          </span>
+          <h2 style={{ margin: 0, fontSize: '1.9rem' }}>
+            {activeState === SESSION_STATES.QUESTION_PREVIEW
+              ? 'Eyes on the screen! Get ready...'
+              : 'Connected! Waiting for Question 1...'}
+          </h2>
+          <p style={{ color: 'var(--text-muted)', margin: 0 }}>
+            Buttons are locked until the countdown starts.
+          </p>
+        </section>
+      )}
+
+      {activeState === SESSION_STATES.QUESTION_ACTIVE && (
+        <>
+          <section className="play-pad-grid" aria-label="Answer Symbol Pad">
+            {SYMBOLS.map((sym) => {
+              const isChosen = lockedChoice === sym.id;
+              const isDimmed = Boolean(lockedChoice) && !isChosen;
+              return (
+                <button
+                  key={sym.id}
+                  type="button"
+                  disabled={Boolean(lockedChoice)}
+                  onClick={() => handleSymbolTap(sym.id)}
+                  className={`play-symbol-btn ${isChosen ? 'locked' : ''} ${isDimmed ? 'dimmed' : ''}`}
+                  style={{ backgroundColor: sym.color }}
+                  aria-label={sym.label}
+                >
+                  <SymbolIcon symbolId={sym.id} size={74} />
+                </button>
+              );
+            })}
+          </section>
+          {lockedChoice && (
+            <div className="play-lock-banner">
+              Locked In — Waiting for results...
+            </div>
+          )}
+        </>
+      )}
+
+      {activeState === SESSION_STATES.QUESTION_REVEAL && (
+        <section className="play-center-screen">
+          <div className={`result-card ${personal.isCorrect ? 'correct' : 'wrong'}`}>
+            <div style={{ fontSize: '1.85rem', fontWeight: 900 }}>
+              {personal.isCorrect
+                ? 'Correct!'
+                : personal.timedOut
+                  ? "Time's Up!"
+                  : 'Incorrect'}
+            </div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '2.4rem', fontWeight: 900 }}>
+              +{personal.pointsAwarded || 0} pts
+            </div>
+            {personal.streak > 0 && (
+              <span className="badge" style={{ background: 'rgba(255,255,255,0.18)', color: '#fff' }}>
+                Streak x{personal.streak}
+              </span>
+            )}
+            <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: 4 }}>
+              Total Score: {(personal.totalScore || 0).toLocaleString()} pts
+            </div>
+            {typeof personal.rank === 'number' && (
+              <div style={{ fontSize: '1.05rem', opacity: 0.95 }}>
+                {personal.rank === 1
+                  ? 'Rank #1 — You are in 1st place!'
+                  : `Rank #${personal.rank} — ${personal.pointsBehindAbove} pts behind ${personal.aboveNickname || `#${personal.aboveRank}`} (#${personal.aboveRank})`}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeState === SESSION_STATES.PODIUM_FINAL && (
+        <section className="play-center-screen">
+          <span className="badge">Quiz Complete</span>
+          <h2 style={{ margin: 0, fontSize: '2rem' }}>
+            {personal.rank ? `Final Rank #${personal.rank}` : 'Thanks for Playing!'}
+          </h2>
+          <div className="card" style={{ width: '100%', maxWidth: 360 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>TOTAL SCORE</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--aws-orange)' }}>
+                  {(personal.totalScore || 0).toLocaleString()}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>ACCURACY</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 900 }}>
+                  {personal.correctCount || 0} / {personal.totalQuestions || 0}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>BEST STREAK</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>x{personal.bestStreak || 0}</div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>PLAYERS</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{personal.totalPlayers || '-'}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

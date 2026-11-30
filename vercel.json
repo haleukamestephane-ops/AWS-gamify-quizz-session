@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm --workspace=@aws-gamify/frontend run build",
+  "outputDirectory": "packages/frontend/dist",
+  "installCommand": "npm install",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/ws",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|ws|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
