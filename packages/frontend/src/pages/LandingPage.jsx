@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, savePlayerSession } from '../lib/api.js';
+import { SymbolIcon } from '../components/SymbolIcon.jsx';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -56,23 +57,34 @@ export default function LandingPage() {
   };
 
   return (
-    <main className="landing-page">
+    <main className="landing-page ambient-backdrop">
+      <div className="floating-shapes" aria-hidden="true">
+        <div className="floating-shape" style={{ top: '10%', left: '8%' }}>
+          <SymbolIcon symbolId="TRIANGLE" size={64} color="#E11D48" />
+        </div>
+        <div className="floating-shape" style={{ top: '18%', right: '10%', animationDelay: '2s' }}>
+          <SymbolIcon symbolId="DIAMOND" size={58} color="#2563EB" />
+        </div>
+        <div className="floating-shape" style={{ bottom: '14%', left: '14%', animationDelay: '4s' }}>
+          <SymbolIcon symbolId="CIRCLE" size={54} color="#FFB703" />
+        </div>
+        <div className="floating-shape" style={{ bottom: '18%', right: '12%', animationDelay: '6s' }}>
+          <SymbolIcon symbolId="SQUARE" size={62} color="#10B981" />
+        </div>
+      </div>
+
       <header className="landing-header">
-        <span className="badge">Live Audience Quiz</span>
+        <span className="badge">Live Interactive Quiz</span>
         <h1>
-          AWS University <span style={{ color: 'var(--aws-orange)' }}>Cloud Quiz</span>
+          Ready to <span style={{ color: 'var(--accent-gold)' }}>Play Live?</span>
         </h1>
         <p>
-          Enter the room code from the big screen and choose a unique nickname to play from your phone.
+          Look at the big screen for the room code, pick your nickname, and answer fast to climb the leaderboard.
         </p>
       </header>
 
-      <section style={{ width: '100%', maxWidth: 460 }}>
+      <section style={{ width: '100%', maxWidth: 440 }}>
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Join Game</h2>
-          <p style={{ color: 'var(--text-muted)', marginTop: 4 }}>
-            Look at the projector for the 6-character room code.
-          </p>
           <form className="landing-form" onSubmit={handleJoin}>
             <input
               className="input code-input"
@@ -85,7 +97,7 @@ export default function LandingPage() {
             />
             <input
               className="input"
-              placeholder="Nickname (max 18 chars)"
+              placeholder="Your Nickname (max 18)"
               maxLength={18}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
@@ -93,7 +105,7 @@ export default function LandingPage() {
             />
             {joinError && <div className="error-banner">{joinError}</div>}
             <button className="btn btn-primary" type="submit" disabled={joining}>
-              {joining ? 'Joining...' : 'Join Quiz'}
+              {joining ? 'Joining Room...' : 'Join Game'}
             </button>
           </form>
         </div>

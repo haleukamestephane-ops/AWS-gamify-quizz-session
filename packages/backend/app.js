@@ -151,7 +151,7 @@ export function createQuizServer(options = {}) {
       const title =
         typeof req.body?.title === 'string' && req.body.title.trim()
           ? req.body.title.trim().slice(0, 80)
-          : 'AWS University Cloud Quiz';
+          : 'Live Quiz Show';
 
       const sessionId = randomSessionId();
       const joinCode = randomJoinCode();

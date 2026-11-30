@@ -63,58 +63,38 @@ export const TIMING = Object.freeze({
 
 export const SAMPLE_AWS_QUESTIONS = [
   {
-    text: 'Which AWS service provides serverless compute without provisioning servers?',
+    text: 'Which planet in our solar system has the most confirmed moons?',
     durationMs: 8000,
     correctSymbol: 'TRIANGLE',
     options: [
-      { symbol: 'TRIANGLE', text: 'AWS Lambda' },
-      { symbol: 'DIAMOND', text: 'Amazon EC2' },
-      { symbol: 'CIRCLE', text: 'Amazon RDS' },
-      { symbol: 'SQUARE', text: 'Amazon EBS' },
+      { symbol: 'TRIANGLE', text: 'Saturn' },
+      { symbol: 'DIAMOND', text: 'Jupiter' },
+      { symbol: 'CIRCLE', text: 'Uranus' },
+      { symbol: 'SQUARE', text: 'Neptune' },
     ],
   },
   {
-    text: 'In Amazon DynamoDB, which billing mode automatically scales capacity with zero upfront planning?',
+    text: 'What does HTTP status code 404 mean when you visit a web page?',
     durationMs: 8000,
     correctSymbol: 'DIAMOND',
     options: [
-      { symbol: 'TRIANGLE', text: 'Reserved Capacity' },
-      { symbol: 'DIAMOND', text: 'On-Demand (Pay-Per-Request)' },
-      { symbol: 'CIRCLE', text: 'Dedicated Host' },
-      { symbol: 'SQUARE', text: 'Spot Instance' },
+      { symbol: 'TRIANGLE', text: 'Server Overloaded' },
+      { symbol: 'DIAMOND', text: 'Page Not Found' },
+      { symbol: 'CIRCLE', text: 'Access Forbidden' },
+      { symbol: 'SQUARE', text: 'Request Timed Out' },
     ],
   },
   {
-    text: 'Which AWS service distributes static web assets globally with low-latency edge caching?',
+    text: 'Which city hosted the first modern Olympic Games in 1896?',
     durationMs: 8000,
     correctSymbol: 'CIRCLE',
     options: [
-      { symbol: 'TRIANGLE', text: 'AWS Direct Connect' },
-      { symbol: 'DIAMOND', text: 'Amazon VPC' },
-      { symbol: 'CIRCLE', text: 'Amazon CloudFront' },
-      { symbol: 'SQUARE', text: 'AWS Glue' },
-    ],
-  },
-  {
-    text: 'What HTTP status code does API Gateway WebSocket return when a client connection is stale or closed?',
-    durationMs: 9000,
-    correctSymbol: 'SQUARE',
-    options: [
-      { symbol: 'TRIANGLE', text: '401 Unauthorized' },
-      { symbol: 'DIAMOND', text: '404 Not Found' },
-      { symbol: 'CIRCLE', text: '429 Too Many Requests' },
-      { symbol: 'SQUARE', text: '410 Gone' },
-    ],
-  },
-  {
-    text: 'Under the AWS Shared Responsibility Model, who is responsible for securing customer data inside Amazon S3?',
-    durationMs: 8000,
-    correctSymbol: 'TRIANGLE',
-    options: [
-      { symbol: 'TRIANGLE', text: 'The Customer' },
-      { symbol: 'DIAMOND', text: 'AWS Support Only' },
-      { symbol: 'CIRCLE', text: 'Internet Service Provider' },
-      { symbol: 'SQUARE', text: 'Hardware Vendor' },
+      { symbol: 'TRIANGLE', text: 'Paris' },
+      { symbol: 'DIAMOND', text: 'Rome' },
+      { symbol: 'CIRCLE', text: 'Athens' },
+      { symbol: 'SQUARE', text: 'London' },
     ],
   },
 ];
+
+export const SAMPLE_QUESTIONS = SAMPLE_AWS_QUESTIONS;
