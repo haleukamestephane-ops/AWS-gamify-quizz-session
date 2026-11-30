@@ -316,10 +316,11 @@ class MemoryStore {
 class RedisStore {
   constructor(redisUrl) {
     this.mode = 'upstash-redis';
+    const useTls = redisUrl.startsWith('rediss://') || redisUrl.includes('.upstash.io');
     const opts = {
       maxRetriesPerRequest: 3,
       enableReadyCheck: false,
-      tls: redisUrl.startsWith('rediss://') ? { rejectUnauthorized: false } : undefined,
+      tls: useTls ? { rejectUnauthorized: false } : undefined,
     };
     this.client = new Redis(redisUrl, opts);
     this.subscriber = new Redis(redisUrl, opts);
