@@ -327,6 +327,13 @@ class RedisStore {
     this.subscriber = new Redis(redisUrl, opts);
     this.listeners = new Set();
 
+    this.client.on('error', (err) => {
+      console.error('[RedisStore] client error:', err.message);
+    });
+    this.subscriber.on('error', (err) => {
+      console.error('[RedisStore] subscriber error:', err.message);
+    });
+
     this.subscriber.subscribe(BROADCAST_CHANNEL).catch((err) => {
       console.error('[RedisStore] subscribe error:', err.message);
     });
