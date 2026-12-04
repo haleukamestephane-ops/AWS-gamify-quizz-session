@@ -2,20 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../lib/i18n.jsx';
 import { stageSound } from '../lib/stageSound.js';
 
-const SHELL_COLORS = ['#FBBF24', '#E21B3C', '#1368CE', '#26890C', '#A855F7', '#FFFFFF'];
-const CONFETTI_COLORS = ['#FBBF24', '#E21B3C', '#1368CE', '#26890C', '#A855F7', '#FFFFFF'];
+const SHELL_COLORS = ['#FF9900', '#E11D48', '#2563EB', '#059669', '#FFB84D', '#FFFFFF'];
+const CONFETTI_COLORS = ['#FF9900', '#E11D48', '#2563EB', '#059669', '#FFB84D', '#FFFFFF'];
 
 function CrownSvg() {
   return (
     <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
       <path
         d="M6 36L10 14L19 24L24 10L29 24L38 14L42 36H6Z"
-        fill="#F59E0B"
-        stroke="#B45309"
+        fill="#FF9900"
+        stroke="#CC7A00"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
-      <rect x="6" y="38" width="36" height="4" rx="2" fill="#D97706" />
+      <rect x="6" y="38" width="36" height="4" rx="2" fill="#FF9900" />
     </svg>
   );
 }
@@ -318,7 +318,7 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
                 <div key={entry.playerId} className="leaderboard-row">
                   <span>#{entry.rank}</span>
                   <span>{entry.nickname}</span>
-                  <span style={{ color: 'var(--ink-muted)', fontSize: '1.05rem' }}>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '1.05rem' }}>
                     {entry.correctCount}/{totalQuestions} ({pct}%)
                   </span>
                   <span style={{ textAlign: 'right' }}>{entry.score.toLocaleString()} pts</span>

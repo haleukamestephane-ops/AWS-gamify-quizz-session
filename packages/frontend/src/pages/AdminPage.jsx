@@ -388,30 +388,32 @@ export default function AdminPage() {
   if (!adminToken) {
     return (
       <main className="landing-page ambient-backdrop">
-        <div style={{ position: 'absolute', top: 18, right: 20 }}>
+        <div className="landing-top-nav">
           <LanguageSwitcher />
         </div>
-        <div className="card" style={{ maxWidth: 440, width: '100%' }}>
-          <h2 style={{ marginTop: 0 }}>{t('hostAccessRequired')}</h2>
-          <p style={{ color: 'var(--ink-muted)' }}>{t('hostAccessHint')}</p>
-          <form
-            className="landing-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveAdminToken(sessionId, manualTokenInput.trim());
-              setAdminToken(manualTokenInput.trim());
-            }}
-          >
-            <input
-              className="input"
-              placeholder={t('pasteHostTokenPlaceholder')}
-              value={manualTokenInput}
-              onChange={(e) => setManualTokenInput(e.target.value)}
-            />
-            <button className="btn btn-primary" type="submit">
-              {t('openHostPanel')}
-            </button>
-          </form>
+        <div className="landing-center">
+          <div className="card" style={{ maxWidth: 440, width: '100%' }}>
+            <h2 style={{ marginTop: 0 }}>{t('hostAccessRequired')}</h2>
+            <p style={{ color: 'var(--text-muted)' }}>{t('hostAccessHint')}</p>
+            <form
+              className="landing-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveAdminToken(sessionId, manualTokenInput.trim());
+                setAdminToken(manualTokenInput.trim());
+              }}
+            >
+              <input
+                className="input"
+                placeholder={t('pasteHostTokenPlaceholder')}
+                value={manualTokenInput}
+                onChange={(e) => setManualTokenInput(e.target.value)}
+              />
+              <button className="btn btn-primary" type="submit">
+                {t('openHostPanel')}
+              </button>
+            </form>
+          </div>
         </div>
       </main>
     );
@@ -420,10 +422,10 @@ export default function AdminPage() {
   const top5 = live?.leaderboardTop5 || [];
   const allIndices = questions.map((_, i) => i);
   const localizedTitle =
-    sessionMeta?.titleTranslations?.[lang]?.trim() || sessionMeta?.title || 'Live Quiz Show';
+    sessionMeta?.titleTranslations?.[lang]?.trim() || sessionMeta?.title || 'AWS Live Quiz';
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell ambient-backdrop">
       <div className="admin-inner">
         <header className="admin-header">
           <div>
@@ -438,10 +440,12 @@ export default function AdminPage() {
               </span>
               <LanguageSwitcher />
             </div>
-            <h1 style={{ margin: '8px 0 0', fontSize: '1.75rem' }}>{localizedTitle}</h1>
+            <h1 style={{ margin: '8px 0 0', fontSize: 'clamp(1.3rem, 3vw, 1.75rem)' }}>
+              {localizedTitle}
+            </h1>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="admin-actions-row">
             <Link
               className="btn btn-primary"
               to={`/stage/${sessionId}`}
@@ -479,7 +483,7 @@ export default function AdminPage() {
                 <h2 style={{ margin: 0 }}>{t('stageControl')}</h2>
                 <span className="badge">{dict.stateLabels[currentState] || currentState}</span>
               </div>
-              <p style={{ color: 'var(--ink-muted)', marginTop: 6, fontSize: '0.92rem' }}>
+              <p style={{ color: 'var(--text-muted)', marginTop: 6, fontSize: '0.92rem' }}>
                 {t('keyboardHint')}
               </p>
 
@@ -543,11 +547,11 @@ export default function AdminPage() {
                           justifyContent: 'space-between',
                           alignItems: 'center',
                           padding: '10px 12px',
-                          background: row.rank <= 3 ? '#fef3c7' : 'var(--surface-soft)',
+                          background: row.rank <= 3 ? 'rgba(255, 153, 0, 0.16)' : '#0d1826',
                           border:
                             row.rank === 1
-                              ? '1px solid #f59e0b'
-                              : '1px solid var(--border-light)',
+                              ? '1px solid var(--aws-orange)'
+                              : '1px solid var(--border-subtle)',
                           borderRadius: 10,
                           fontWeight: 700,
                         }}
@@ -555,10 +559,10 @@ export default function AdminPage() {
                         <span>
                           #{row.rank} {row.nickname}
                         </span>
-                        <span style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
                           {row.correctCount}/{totalQ} ({pct}%)
                         </span>
-                        <span style={{ color: 'var(--brand-purple)' }}>
+                        <span style={{ color: 'var(--aws-orange)' }}>
                           {row.score.toLocaleString()} pts
                         </span>
                       </div>
@@ -573,7 +577,7 @@ export default function AdminPage() {
                   </div>
                   {top5.length > 0 && (
                     <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', fontWeight: 700 }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 700 }}>
                         {t('currentTop5')}
                       </div>
                       {top5.map((row) => (
@@ -583,7 +587,7 @@ export default function AdminPage() {
                             display: 'flex',
                             justifyContent: 'space-between',
                             padding: '8px 12px',
-                            background: 'var(--surface-soft)',
+                            background: '#0d1826',
                             borderRadius: 10,
                             fontWeight: 700,
                           }}
@@ -591,7 +595,7 @@ export default function AdminPage() {
                           <span>
                             #{row.rank} {row.nickname}
                           </span>
-                          <span style={{ color: 'var(--brand-purple)' }}>
+                          <span style={{ color: 'var(--aws-orange)' }}>
                             {row.score.toLocaleString()} pts
                           </span>
                         </div>
@@ -600,7 +604,7 @@ export default function AdminPage() {
                   )}
                 </div>
               ) : (
-                <p style={{ color: 'var(--ink-muted)', margin: 0 }}>
+                <p style={{ color: 'var(--text-muted)', margin: 0 }}>
                   {currentState === SESSION_STATES.LOBBY_OPEN
                     ? t('lobbyOpenHint')
                     : currentState === SESSION_STATES.LOBBY_FROZEN
@@ -652,7 +656,7 @@ export default function AdminPage() {
 
             {showJsonPanel && (
               <div style={{ marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', margin: 0 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
                   {t('importHint')}
                 </p>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -732,7 +736,7 @@ export default function AdminPage() {
                             ? t('translating')
                             : t('translateQuestionBtn')}
                         </button>
-                        <label style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
+                        <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                           {t('timeLabel')}:
                           <select
                             className="input"
@@ -780,7 +784,7 @@ export default function AdminPage() {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div className="admin-options-grid">
                       {SYMBOLS.map((sym) => {
                         const opt = q.options.find((o) => o.symbol === sym.id) || { text: '' };
                         const isCorrect = q.correctSymbol === sym.id;
@@ -791,10 +795,10 @@ export default function AdminPage() {
                               display: 'flex',
                               flexDirection: 'column',
                               gap: 6,
-                              background: isCorrect ? '#ecfdf5' : '#ffffff',
+                              background: isCorrect ? 'rgba(5, 150, 105, 0.2)' : '#142235',
                               border: isCorrect
                                 ? '2px solid #10b981'
-                                : '1px solid var(--border-light)',
+                                : '1px solid var(--border-subtle)',
                               borderRadius: 10,
                               padding: 8,
                             }}

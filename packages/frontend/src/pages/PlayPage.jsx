@@ -150,19 +150,19 @@ export default function PlayPage() {
     return (
       <main className="play-shell ambient-backdrop">
         <header className="play-header">
-          <span className="badge badge-stage">{t('playerController')}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <LanguageSwitcher />
-            <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.9rem', fontWeight: 700 }}>
+          <div className="play-header-left">
+            <span className="badge badge-stage">{t('playerController')}</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem', fontWeight: 700 }}>
               {lobby?.joinCode ? `${t('roomPrefix')}: ${lobby.joinCode}` : sessionId}
             </span>
+          </div>
+          <div className="play-header-right">
+            <LanguageSwitcher />
           </div>
         </header>
         <section className="play-center-screen">
           <div className="card" style={{ width: '100%', maxWidth: 370 }}>
-            <h1 style={{ margin: '0 0 14px', fontSize: '1.55rem', color: 'var(--ink-dark)' }}>
-              {localizedTitle}
-            </h1>
+            <h1 style={{ margin: '0 0 14px', fontSize: '1.5rem' }}>{localizedTitle}</h1>
             {lobbyError ? (
               <div className="error-banner">{lobbyError}</div>
             ) : (
@@ -207,13 +207,15 @@ export default function PlayPage() {
   return (
     <main className="play-shell ambient-backdrop">
       <header className="play-header">
-        <div style={{ fontWeight: 800, fontSize: '1rem' }}>{playerSession.nickname}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="play-header-left">
+          <span className="play-nickname">{playerSession.nickname}</span>
           {typeof personal.totalScore === 'number' && (
-            <span style={{ fontWeight: 800, color: 'var(--brand-gold-bright)', fontSize: '0.98rem' }}>
+            <span style={{ fontWeight: 800, color: 'var(--aws-orange)', fontSize: '0.92rem', flexShrink: 0 }}>
               {personal.totalScore.toLocaleString()} pts
             </span>
           )}
+        </div>
+        <div className="play-header-right">
           <LanguageSwitcher />
           <span
             className={`badge ${
@@ -239,11 +241,11 @@ export default function PlayPage() {
       {(activeState === SESSION_STATES.DRAFT || activeState === SESSION_STATES.LOBBY_OPEN) && (
         <section className="play-center-screen">
           <div className="pulse-ring" aria-hidden="true">
-            <SymbolIcon symbolId="CIRCLE" size={26} color="#FBBF24" />
+            <SymbolIcon symbolId="CIRCLE" size={26} color="#FF9900" />
           </div>
           <span className="badge badge-live">{t('youreIn')}</span>
-          <h2 style={{ margin: 0, fontSize: '1.85rem' }}>{t('watchBigScreen')}</h2>
-          <p style={{ color: 'rgba(255,255,255,0.86)', maxWidth: 310, margin: 0, lineHeight: 1.5 }}>
+          <h2 style={{ margin: 0, fontSize: '1.75rem' }}>{t('watchBigScreen')}</h2>
+          <p style={{ color: 'var(--text-muted)', maxWidth: 310, margin: 0, lineHeight: 1.5 }}>
             {t('spotSavedBody')}
           </p>
         </section>
@@ -253,7 +255,7 @@ export default function PlayPage() {
         activeState === SESSION_STATES.QUESTION_PREVIEW) && (
         <section className="play-center-screen">
           <div className="pulse-ring" aria-hidden="true">
-            <SymbolIcon symbolId="DIAMOND" size={26} color="#FFFFFF" />
+            <SymbolIcon symbolId="DIAMOND" size={26} color="#FF9900" />
           </div>
           <span className="badge badge-stage">
             {activeState === SESSION_STATES.QUESTION_PREVIEW
@@ -263,12 +265,12 @@ export default function PlayPage() {
                 })
               : t('startingSoon')}
           </span>
-          <h2 style={{ margin: 0, fontSize: '1.85rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.75rem' }}>
             {activeState === SESSION_STATES.QUESTION_PREVIEW
               ? t('eyesOnScreen')
               : t('waitingQuestion1')}
           </h2>
-          <p style={{ color: 'rgba(255,255,255,0.85)', margin: 0 }}>{t('buttonsUnlockHint')}</p>
+          <p style={{ color: 'var(--text-muted)', margin: 0 }}>{t('buttonsUnlockHint')}</p>
         </section>
       )}
 
@@ -300,29 +302,29 @@ export default function PlayPage() {
       {activeState === SESSION_STATES.QUESTION_REVEAL && (
         <section className="play-center-screen">
           <div className={`result-card ${personal.isCorrect ? 'correct' : 'wrong'}`}>
-            <div className="display-font" style={{ fontSize: '2rem', fontWeight: 900 }}>
+            <div className="display-font" style={{ fontSize: '1.9rem', fontWeight: 900 }}>
               {personal.isCorrect
                 ? t('correctResult')
                 : personal.timedOut
                   ? t('timesUpResult')
                   : t('incorrectResult')}
             </div>
-            <div className="display-font" style={{ fontSize: '2.4rem', fontWeight: 900 }}>
+            <div className="display-font" style={{ fontSize: '2.3rem', fontWeight: 900 }}>
               +{personal.pointsAwarded || 0} pts
             </div>
             {personal.streak > 0 && (
               <span
                 className="badge"
-                style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}
+                style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', borderColor: 'rgba(255,255,255,0.35)' }}
               >
                 {t('streakBadge', { count: personal.streak })}
               </span>
             )}
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: 4 }}>
+            <div style={{ fontSize: '1.08rem', fontWeight: 700, marginTop: 4 }}>
               {t('totalScoreLabel', { score: (personal.totalScore || 0).toLocaleString() })}
             </div>
             {typeof personal.rank === 'number' && (
-              <div style={{ fontSize: '1.02rem', fontWeight: 700, opacity: 0.95 }}>
+              <div style={{ fontSize: '1rem', fontWeight: 700, opacity: 0.95 }}>
                 {personal.rank === 1
                   ? t('rankFirst')
                   : t('rankBehind', {
@@ -340,43 +342,43 @@ export default function PlayPage() {
       {activeState === SESSION_STATES.PODIUM_FINAL && (
         <section className="play-center-screen">
           <span className="badge badge-stage">{t('gameOver')}</span>
-          <h2 style={{ margin: 0, fontSize: '2rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.9rem' }}>
             {personal.rank ? t('placedRank', { rank: personal.rank }) : t('thanksForPlaying')}
           </h2>
-          <div className="card" style={{ width: '100%', maxWidth: 360 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div className="card" style={{ width: '100%', maxWidth: 350 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div>
-                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 700 }}>
                   {t('finalScore')}
                 </div>
                 <div
                   className="display-font"
-                  style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--brand-purple)' }}
+                  style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--aws-orange)' }}
                 >
                   {(personal.totalScore || 0).toLocaleString()}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 700 }}>
                   {t('accuracy')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.7rem', fontWeight: 800 }}>
+                <div className="display-font" style={{ fontSize: '1.65rem', fontWeight: 800 }}>
                   {personal.correctCount || 0} / {personal.totalQuestions || 0}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 700 }}>
                   {t('bestStreak')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
+                <div className="display-font" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
                   x{personal.bestStreak || 0}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 700 }}>
                   {t('playersLabel')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
+                <div className="display-font" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
                   {personal.totalPlayers || '-'}
                 </div>
               </div>

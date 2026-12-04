@@ -11,7 +11,7 @@ Real-time dual-screen quiz platform built with **React + Vite (JavaScript, HTML,
 - **`/packages/frontend`**: React + Vite SPA with 5 views:
   - `/` — Player Join Page (Room Code + Nickname only — no public host button)
   - `/host` — Protected Host Portal (requires `ADMIN_ACCESS_KEY` passcode to create a quiz)
-  - `/stage/:sessionId` — High-contrast Stage Projector Display (`EN`, `FR`, or dual `EN + FR` mode for mixed audiences, QR code, 5s lobby polling, smooth countdown, distribution bars, Top 5 Leaderboard, Top 3 Podium)
+  - `/stage/:sessionId` — High-contrast AWS Stage Projector Display (`#0F1B2A` / `#FF9900`, `EN` / `FR` switcher, QR code, 5s lobby polling, smooth countdown, 2×2 options grid, distribution bars, Top 5 Leaderboard, Top 3 Fireworks Podium)
   - `/play/:sessionId` — Mobile Player Controller (EN/FR switcher, `100dvh` locked viewport, Screen Wake Lock, haptic feedback, symbol-only 2×2 pad, exponential backoff WebSocket reconnect)
   - `/admin/:sessionId` — Host Control Deck (`Space`/`→` keyboard shortcuts, bilingual EN/FR question editor + dynamic EN ↔ FR auto-translation, JSON import/export, Co-Host invite link)
 - **`/api/index.js` & `vercel.json`**: Vercel Fluid Compute entry point serving both HTTP REST routes and `/ws` WebSocket upgrades alongside the built frontend.

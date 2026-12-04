@@ -52,61 +52,63 @@ export default function LandingPage() {
 
   return (
     <main className="landing-page ambient-backdrop">
-      <div style={{ position: 'absolute', top: 18, right: 20, zIndex: 5 }}>
+      <div className="landing-top-nav">
         <LanguageSwitcher />
       </div>
 
       <div className="floating-shapes" aria-hidden="true">
-        <div className="floating-shape" style={{ top: '10%', left: '8%' }}>
-          <SymbolIcon symbolId="TRIANGLE" size={64} color="#FFFFFF" />
+        <div className="floating-shape" style={{ top: '12%', left: '8%' }}>
+          <SymbolIcon symbolId="TRIANGLE" size={64} color="#FF9900" />
         </div>
-        <div className="floating-shape" style={{ top: '18%', right: '10%', animationDelay: '2s' }}>
-          <SymbolIcon symbolId="DIAMOND" size={58} color="#FFFFFF" />
+        <div className="floating-shape" style={{ top: '20%', right: '10%', animationDelay: '2s' }}>
+          <SymbolIcon symbolId="DIAMOND" size={58} color="#2563EB" />
         </div>
         <div className="floating-shape" style={{ bottom: '14%', left: '14%', animationDelay: '4s' }}>
-          <SymbolIcon symbolId="CIRCLE" size={54} color="#FFFFFF" />
+          <SymbolIcon symbolId="CIRCLE" size={54} color="#FF9900" />
         </div>
         <div className="floating-shape" style={{ bottom: '18%', right: '12%', animationDelay: '6s' }}>
-          <SymbolIcon symbolId="SQUARE" size={62} color="#FFFFFF" />
+          <SymbolIcon symbolId="SQUARE" size={62} color="#059669" />
         </div>
       </div>
 
-      <header className="landing-header">
-        <span className="badge badge-stage">{t('liveQuizBadge')}</span>
-        <h1>
-          {t('landingTitlePre')}{' '}
-          <span style={{ color: 'var(--brand-gold-bright)' }}>{t('landingTitleHighlight')}</span>
-        </h1>
-        <p>{t('landingSubtitle')}</p>
-      </header>
+      <div className="landing-center">
+        <header className="landing-header">
+          <span className="badge badge-stage">{t('liveQuizBadge')}</span>
+          <h1>
+            {t('landingTitlePre')}{' '}
+            <span style={{ color: 'var(--aws-orange)' }}>{t('landingTitleHighlight')}</span>
+          </h1>
+          <p>{t('landingSubtitle')}</p>
+        </header>
 
-      <section style={{ width: '100%', maxWidth: 420 }}>
-        <div className="card">
-          <form className="landing-form" onSubmit={handleJoin}>
-            <input
-              className="input code-input"
-              placeholder={t('roomCodePlaceholder')}
-              maxLength={12}
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              aria-label={t('roomCodePlaceholder')}
-              autoFocus
-            />
-            <input
-              className="input"
-              placeholder={t('nicknamePlaceholder')}
-              maxLength={18}
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              aria-label={t('nicknamePlaceholder')}
-            />
-            {joinError && <div className="error-banner">{joinError}</div>}
-            <button className="btn btn-primary" type="submit" disabled={joining}>
-              {joining ? t('joiningRoom') : t('joinGame')}
-            </button>
-          </form>
-        </div>
-      </section>
+        <section style={{ width: '100%', maxWidth: 420 }}>
+          <div className="card">
+            <form className="landing-form" onSubmit={handleJoin}>
+              <input
+                className="input code-input"
+                placeholder={t('roomCodePlaceholder')}
+                maxLength={12}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                aria-label={t('roomCodePlaceholder')}
+                autoFocus
+              />
+              <input
+                className="input"
+                placeholder={t('nicknamePlaceholder')}
+                maxLength={18}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                aria-label={t('nicknamePlaceholder')}
+              />
+              {joinError && <div className="error-banner">{joinError}</div>}
+              <button className="btn btn-primary" type="submit" disabled={joining}>
+                {joining ? t('joiningRoom') : t('joinGame')}
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
