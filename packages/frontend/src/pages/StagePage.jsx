@@ -7,9 +7,9 @@ import { LanguageSwitcher, useLanguage } from '../lib/i18n.jsx';
 import { useQuizSocket } from '../lib/useQuizSocket.js';
 import { stageSound } from '../lib/stageSound.js';
 import { SymbolIcon } from '../components/SymbolIcon.jsx';
+import { PodiumCeremony } from '../components/PodiumCeremony.jsx';
 
 const PILL_COLORS = ['#E11D48', '#2563EB', '#D97706', '#059669', '#7C3AED', '#DB2777', '#0891B2'];
-const CONFETTI_COLORS = ['#FFB703', '#E11D48', '#2563EB', '#10B981', '#A855F7', '#FFFFFF'];
 const STAGE_MODE_KEY = 'livequiz:stageMode';
 
 export default function StagePage() {
@@ -45,6 +45,8 @@ export default function StagePage() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [previewSecs, setPreviewSecs] = useState(3);
   const [showLeaderboardInReveal, setShowLeaderboardInReveal] = useState(false);
+  const [showFullFinalRankings, setShowFullFinalRankings] = useState(false);
+  const [ceremonyReplayKey, setCeremonyReplayKey] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
 
   const prevPlayerCountRef = useRef(0);
@@ -333,81 +335,82 @@ export default function StagePage() {
 
   if (activeState === SESSION_STATES.PODIUM_FINAL) {
     const podium = gameState?.podiumTop3 || [];
-    const first = podium[0];
-    const second = podium[1];
-    const third = podium[2];
     const rest = (gameState?.leaderboardTop5 || []).slice(3, 5);
+    const fullStandings = gameState?.finalStandings || gameState?.leaderboardTop5 || [];
+    const totalQ = gameState?.totalQuestions || 0;
 
     return (
       <main className="stage-page ambient-backdrop">
-        <div className="confetti-layer" aria-hidden="true">
-          {Array.from({ length: 28 }).map((_, i) => (
-            <span
-              key={i}
-              className="confetti-piece"
-              style={{
-                left: `${(i * 3.6) % 100}%`,
-                backgroundColor: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-                animationDelay: `${(i % 7) * 0.45}s`,
-                animationDuration: `${3.4 + (i % 4) * 0.5}s`,
-              }}
-            />
-          ))}
-        </div>
-
-        <header className="stage-topbar" style={{ position: 'relative', zIndex: 3 }}>
+        <header className="stage-topbar" style={{ position: 'relative', zIndex: 4 }}>
           <h1 style={{ margin: 0, fontSize: '2rem' }}>
             {displayTitle} — {t('finalWinners')}
           </h1>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             {renderStageLanguagePill()}
-            <span className="badge">{t('congratulations')}</span>
+            <button type="button" className="btn btn-secondary" onClick={toggleSound}>
+              {soundEnabled ? t('soundOn') : t('soundOff')}
+            </button>
+            {!showFullFinalRankings && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setCeremonyReplayKey((k) => k + 1)}
+              >
+                {t('replayCeremony')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setShowFullFinalRankings((v) => !v)}
+            >
+              {showFullFinalRankings ? t('backToPodium') : t('showFullRankings')}
+            </button>
           </div>
         </header>
 
-        <div className="podium-stage">
-          {second && (
-            <div className="podium-pillar podium-2" style={{ animationDelay: '0.18s' }}>
-              <div style={{ fontSize: '2.1rem', fontWeight: 900 }}>🥈 #2</div>
-              <div style={{ fontSize: '1.7rem', fontWeight: 900 }}>{second.nickname}</div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800 }}>
-                {second.score.toLocaleString()} pts
-              </div>
+        {showFullFinalRankings ? (
+          <div
+            className="stage-question-center"
+            style={{ justifyContent: 'flex-start', paddingTop: 20, position: 'relative', zIndex: 3 }}
+          >
+            <h2 style={{ margin: '0 0 18px', fontSize: '1.8rem' }}>
+              {t('fullFinalRankingsTitle')}
+            </h2>
+            <div className="leaderboard-list">
+              {fullStandings.map((entry) => {
+                const pct = totalQ > 0 ? Math.round(((entry.correctCount || 0) / totalQ) * 100) : 0;
+                return (
+                  <div
+                    key={entry.playerId}
+                    className={`leaderboard-row ${entry.rank === 1 ? 'rank-1' : ''}`}
+                  >
+                    <span style={{ color: 'var(--accent-gold)' }}>
+                      {entry.rank === 1
+                        ? '👑 #1'
+                        : entry.rank === 2
+                          ? '🥈 #2'
+                          : entry.rank === 3
+                            ? '🥉 #3'
+                            : `#${entry.rank}`}
+                    </span>
+                    <span>{entry.nickname}</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '1.05rem' }}>
+                      {entry.correctCount}/{totalQ} ({pct}%)
+                    </span>
+                    <span style={{ textAlign: 'right' }}>{entry.score.toLocaleString()} pts</span>
+                  </div>
+                );
+              })}
             </div>
-          )}
-          {first && (
-            <div className="podium-pillar podium-1">
-              <div style={{ fontSize: '2.7rem', fontWeight: 900 }}>👑 #1</div>
-              <div style={{ fontSize: '2rem', fontWeight: 900 }}>{first.nickname}</div>
-              <div style={{ fontSize: '1.7rem', fontWeight: 900 }}>
-                {first.score.toLocaleString()} pts
-              </div>
-            </div>
-          )}
-          {third && (
-            <div className="podium-pillar podium-3" style={{ animationDelay: '0.32s' }}>
-              <div style={{ fontSize: '1.9rem', fontWeight: 900 }}>🥉 #3</div>
-              <div style={{ fontSize: '1.55rem', fontWeight: 900 }}>{third.nickname}</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>
-                {third.score.toLocaleString()} pts
-              </div>
-            </div>
-          )}
-        </div>
-
-        {rest.length > 0 && (
-          <div className="leaderboard-list" style={{ marginBottom: 12, position: 'relative', zIndex: 3 }}>
-            {rest.map((entry) => (
-              <div key={entry.playerId} className="leaderboard-row">
-                <span>#{entry.rank}</span>
-                <span>{entry.nickname}</span>
-                <span style={{ color: 'var(--text-muted)', fontSize: '1.1rem' }}>
-                  {entry.correctCount} {t('rightSuffix')}
-                </span>
-                <span style={{ textAlign: 'right' }}>{entry.score.toLocaleString()} pts</span>
-              </div>
-            ))}
           </div>
+        ) : (
+          <PodiumCeremony
+            podiumTop3={podium}
+            restTop5={rest}
+            totalQuestions={totalQ}
+            replayKey={ceremonyReplayKey}
+          />
         )}
       </main>
     );

@@ -113,6 +113,7 @@ export class GameEngine {
 
     let leaderboardTop5 = null;
     let podiumTop3 = null;
+    let finalStandings = null;
     let personalByPlayer = null;
 
     if (
@@ -123,6 +124,7 @@ export class GameEngine {
       leaderboardTop5 = fullLeaderboard.slice(0, 5);
       if (session.state === SESSION_STATES.PODIUM_FINAL) {
         podiumTop3 = fullLeaderboard.slice(0, 3);
+        finalStandings = fullLeaderboard.slice(0, 50);
       }
       personalByPlayer = this._buildPersonalMap({
         leaderboard: fullLeaderboard,
@@ -155,6 +157,7 @@ export class GameEngine {
       distribution: includeCorrect ? stats.distribution : null,
       leaderboardTop5,
       podiumTop3,
+      finalStandings,
       playerCount,
       connectedCounts: counts,
       telemetry: {

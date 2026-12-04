@@ -69,6 +69,52 @@ class StageSoundEngine {
       this.playTone(n, idx === 3 ? 0.38 : 0.13, 'triangle', 0.14, idx * 0.11);
     });
   }
+
+  playStageReveal(rank) {
+    if (rank === 3) {
+      this.playTone(392, 0.14, 'triangle', 0.12, 0);
+      this.playTone(493.88, 0.2, 'triangle', 0.13, 0.1);
+    } else if (rank === 2) {
+      this.playTone(440, 0.14, 'triangle', 0.13, 0);
+      this.playTone(554.37, 0.14, 'triangle', 0.13, 0.09);
+      this.playTone(659.25, 0.24, 'triangle', 0.14, 0.18);
+    } else if (rank === 1) {
+      const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      fanfare.forEach((n, idx) => {
+        this.playTone(n, idx === 4 ? 0.52 : 0.13, 'triangle', 0.15, idx * 0.1);
+      });
+      this.playFireworkBurst();
+    }
+  }
+
+  playFireworkBurst() {
+    if (!this.enabled || !this.ctx) return;
+    try {
+      const bufferSize = this.ctx.sampleRate * 0.22;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1400;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.22);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export const stageSound = new StageSoundEngine();

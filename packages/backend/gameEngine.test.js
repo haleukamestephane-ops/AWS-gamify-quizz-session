@@ -246,6 +246,25 @@ test('full session FSM, registration freeze, idempotent answers, and personalize
   assert.equal(q2Reveal1.answerCount, 1);
   assert.equal(q2Reveal1.personal.timedOut, true);
   assert.equal(q2Reveal1.personal.streak, 0);
+
+  // 10. Finish game -> PODIUM_FINAL delivers podiumTop3 and finalStandings
+  await fetch(`${srv.baseUrl}/api/sessions/${sessionId}/transition`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({ action: TRANSITION_ACTIONS.FINISH_GAME }),
+  });
+
+  const podiumSync = await waitForMessage(
+    c1.messages,
+    (m) => m.state === SESSION_STATES.PODIUM_FINAL,
+  );
+  assert.equal(podiumSync.podiumTop3.length, 2);
+  assert.equal(podiumSync.finalStandings.length, 2);
+  assert.equal(podiumSync.podiumTop3[0].rank, 1);
+  assert.equal(podiumSync.podiumTop3[1].rank, 2);
 });
 
 test('POST /api/sessions requires matching hostKey when adminAccessKey is configured', async (t) => {

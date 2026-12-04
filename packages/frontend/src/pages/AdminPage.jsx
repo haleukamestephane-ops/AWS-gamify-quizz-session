@@ -502,8 +502,53 @@ export default function AdminPage() {
           </div>
 
           <div className="card">
-            <h2 style={{ margin: '0 0 10px' }}>{t('whatsOnStage')}</h2>
-            {live?.questionData ? (
+            <h2 style={{ margin: '0 0 10px' }}>
+              {currentState === SESSION_STATES.PODIUM_FINAL
+                ? t('fullFinalRankingsTitle')
+                : t('whatsOnStage')}
+            </h2>
+            {currentState === SESSION_STATES.PODIUM_FINAL &&
+            (live?.finalStandings || top5).length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(live?.finalStandings || top5).map((row) => {
+                  const totalQ = live?.totalQuestions || questions.length || 1;
+                  const pct = Math.round(((row.correctCount || 0) / totalQ) * 100);
+                  const medal =
+                    row.rank === 1 ? '👑' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : '';
+                  return (
+                    <div
+                      key={row.playerId}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '10px 12px',
+                        background:
+                          row.rank <= 3
+                            ? 'rgba(255, 183, 3, 0.16)'
+                            : 'rgba(13, 10, 36, 0.45)',
+                        border:
+                          row.rank === 1
+                            ? '1px solid rgba(255, 183, 3, 0.55)'
+                            : '1px solid transparent',
+                        borderRadius: 10,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <span>
+                        {medal} #{row.rank} {row.nickname}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                        {row.correctCount}/{totalQ} ({pct}%)
+                      </span>
+                      <span style={{ color: 'var(--accent-gold)' }}>
+                        {row.score.toLocaleString()} pts
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : live?.questionData ? (
               <div>
                 <div style={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.4 }}>
                   Q{(live.questionIndex ?? 0) + 1} / {live.totalQuestions}:{' '}
