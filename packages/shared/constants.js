@@ -22,29 +22,29 @@ export const SYMBOLS = Object.freeze([
     id: 'TRIANGLE',
     glyph: '▲',
     label: 'Triangle',
-    color: '#E11D48',
-    hoverColor: '#BE123C',
+    color: '#E21B3C',
+    hoverColor: '#C8102E',
   },
   {
     id: 'DIAMOND',
     glyph: '◆',
     label: 'Diamond',
-    color: '#2563EB',
-    hoverColor: '#1D4ED8',
+    color: '#1368CE',
+    hoverColor: '#0F53A8',
   },
   {
     id: 'CIRCLE',
     glyph: '●',
     label: 'Circle',
-    color: '#D97706',
-    hoverColor: '#B45309',
+    color: '#D89E00',
+    hoverColor: '#B88600',
   },
   {
     id: 'SQUARE',
     glyph: '■',
     label: 'Square',
-    color: '#059669',
-    hoverColor: '#047857',
+    color: '#26890C',
+    hoverColor: '#1E6E09',
   },
 ]);
 
@@ -61,7 +61,7 @@ export const TIMING = Object.freeze({
   LOBBY_POLL_INTERVAL_MS: 5000,
 });
 
-export const SAMPLE_AWS_QUESTIONS = [
+export const SAMPLE_QUESTIONS = [
   {
     text: 'Which planet in our solar system has the most confirmed moons?',
     translations: {
@@ -124,5 +124,3 @@ export const SAMPLE_AWS_QUESTIONS = [
     ],
   },
 ];
-
-export const SAMPLE_QUESTIONS = SAMPLE_AWS_QUESTIONS;

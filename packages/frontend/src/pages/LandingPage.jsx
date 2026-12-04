@@ -58,29 +58,29 @@ export default function LandingPage() {
 
       <div className="floating-shapes" aria-hidden="true">
         <div className="floating-shape" style={{ top: '10%', left: '8%' }}>
-          <SymbolIcon symbolId="TRIANGLE" size={64} color="#E11D48" />
+          <SymbolIcon symbolId="TRIANGLE" size={64} color="#FFFFFF" />
         </div>
         <div className="floating-shape" style={{ top: '18%', right: '10%', animationDelay: '2s' }}>
-          <SymbolIcon symbolId="DIAMOND" size={58} color="#2563EB" />
+          <SymbolIcon symbolId="DIAMOND" size={58} color="#FFFFFF" />
         </div>
         <div className="floating-shape" style={{ bottom: '14%', left: '14%', animationDelay: '4s' }}>
-          <SymbolIcon symbolId="CIRCLE" size={54} color="#FFB703" />
+          <SymbolIcon symbolId="CIRCLE" size={54} color="#FFFFFF" />
         </div>
         <div className="floating-shape" style={{ bottom: '18%', right: '12%', animationDelay: '6s' }}>
-          <SymbolIcon symbolId="SQUARE" size={62} color="#10B981" />
+          <SymbolIcon symbolId="SQUARE" size={62} color="#FFFFFF" />
         </div>
       </div>
 
       <header className="landing-header">
-        <span className="badge">{t('liveQuizBadge')}</span>
+        <span className="badge badge-stage">{t('liveQuizBadge')}</span>
         <h1>
           {t('landingTitlePre')}{' '}
-          <span style={{ color: 'var(--accent-gold)' }}>{t('landingTitleHighlight')}</span>
+          <span style={{ color: 'var(--brand-gold-bright)' }}>{t('landingTitleHighlight')}</span>
         </h1>
         <p>{t('landingSubtitle')}</p>
       </header>
 
-      <section style={{ width: '100%', maxWidth: 440 }}>
+      <section style={{ width: '100%', maxWidth: 420 }}>
         <div className="card">
           <form className="landing-form" onSubmit={handleJoin}>
             <input

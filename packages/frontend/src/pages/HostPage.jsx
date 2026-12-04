@@ -62,23 +62,23 @@ export default function HostPage() {
 
       <div className="floating-shapes" aria-hidden="true">
         <div className="floating-shape" style={{ top: '12%', left: '10%' }}>
-          <SymbolIcon symbolId="TRIANGLE" size={60} color="#E11D48" />
+          <SymbolIcon symbolId="TRIANGLE" size={60} color="#FFFFFF" />
         </div>
         <div className="floating-shape" style={{ bottom: '15%', right: '10%', animationDelay: '3s' }}>
-          <SymbolIcon symbolId="DIAMOND" size={60} color="#2563EB" />
+          <SymbolIcon symbolId="DIAMOND" size={60} color="#FFFFFF" />
         </div>
       </div>
 
       <header className="landing-header">
-        <span className="badge">{t('hostStudioBadge')}</span>
+        <span className="badge badge-stage">{t('hostStudioBadge')}</span>
         <h1>
           {t('hostTitlePre')}{' '}
-          <span style={{ color: 'var(--accent-gold)' }}>{t('hostTitleHighlight')}</span>
+          <span style={{ color: 'var(--brand-gold-bright)' }}>{t('hostTitleHighlight')}</span>
         </h1>
         <p>{t('hostSubtitle')}</p>
       </header>
 
-      <section style={{ width: '100%', maxWidth: 460 }}>
+      <section style={{ width: '100%', maxWidth: 440 }}>
         <div className="card">
           <form className="landing-form" onSubmit={handleCreateSession}>
             <input

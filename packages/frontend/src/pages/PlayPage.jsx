@@ -150,49 +150,51 @@ export default function PlayPage() {
     return (
       <main className="play-shell ambient-backdrop">
         <header className="play-header">
-          <span className="badge">{t('playerController')}</span>
+          <span className="badge badge-stage">{t('playerController')}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <LanguageSwitcher />
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 700 }}>
+            <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.9rem', fontWeight: 700 }}>
               {lobby?.joinCode ? `${t('roomPrefix')}: ${lobby.joinCode}` : sessionId}
             </span>
           </div>
         </header>
         <section className="play-center-screen">
-          <h1 style={{ margin: 0, fontSize: '1.9rem' }}>{localizedTitle}</h1>
-          {lobbyError ? (
-            <div className="error-banner" style={{ width: '100%', maxWidth: 360 }}>
-              {lobbyError}
-            </div>
-          ) : (
-            <form
-              onSubmit={handleRegister}
-              style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              <input
-                className="input"
-                placeholder={t('pickNicknamePlaceholder')}
-                maxLength={18}
-                value={nicknameInput}
-                onChange={(e) => setNicknameInput(e.target.value)}
-                autoFocus
-              />
-              {regError && <div className="error-banner">{regError}</div>}
-              <button
-                className="btn btn-primary"
-                type="submit"
-                disabled={registering || (lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN)}
+          <div className="card" style={{ width: '100%', maxWidth: 370 }}>
+            <h1 style={{ margin: '0 0 14px', fontSize: '1.55rem', color: 'var(--ink-dark)' }}>
+              {localizedTitle}
+            </h1>
+            {lobbyError ? (
+              <div className="error-banner">{lobbyError}</div>
+            ) : (
+              <form
+                onSubmit={handleRegister}
+                style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
               >
-                {registering
-                  ? t('joining')
-                  : lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN
-                    ? lobby.state === SESSION_STATES.DRAFT
-                      ? t('waitingHostOpen')
-                      : t('quizAlreadyStarted')
-                    : t('joinQuizBtn')}
-              </button>
-            </form>
-          )}
+                <input
+                  className="input"
+                  placeholder={t('pickNicknamePlaceholder')}
+                  maxLength={18}
+                  value={nicknameInput}
+                  onChange={(e) => setNicknameInput(e.target.value)}
+                  autoFocus
+                />
+                {regError && <div className="error-banner">{regError}</div>}
+                <button
+                  className="btn btn-primary"
+                  type="submit"
+                  disabled={registering || (lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN)}
+                >
+                  {registering
+                    ? t('joining')
+                    : lobby && lobby.state !== SESSION_STATES.LOBBY_OPEN
+                      ? lobby.state === SESSION_STATES.DRAFT
+                        ? t('waitingHostOpen')
+                        : t('quizAlreadyStarted')
+                      : t('joinQuizBtn')}
+                </button>
+              </form>
+            )}
+          </div>
         </section>
       </main>
     );
@@ -205,19 +207,20 @@ export default function PlayPage() {
   return (
     <main className="play-shell ambient-backdrop">
       <header className="play-header">
-        <div style={{ fontWeight: 800, fontSize: '1.02rem' }}>{playerSession.nickname}</div>
+        <div style={{ fontWeight: 800, fontSize: '1rem' }}>{playerSession.nickname}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {typeof personal.totalScore === 'number' && (
-            <span style={{ fontWeight: 900, color: 'var(--accent-gold)', fontSize: '1rem' }}>
+            <span style={{ fontWeight: 800, color: 'var(--brand-gold-bright)', fontSize: '0.98rem' }}>
               {personal.totalScore.toLocaleString()} pts
             </span>
           )}
           <LanguageSwitcher />
           <span
             className={`badge ${
-              !wsEnabled ? '' : status === 'connected' ? 'badge-live' : 'badge-warn'
+              !wsEnabled ? 'badge-stage' : status === 'connected' ? 'badge-live' : 'badge-warn'
             }`}
           >
+            {wsEnabled && status === 'connected' && <span className="live-dot" />}
             {!wsEnabled
               ? t('waitingRoom')
               : status === 'connected'
@@ -228,7 +231,7 @@ export default function PlayPage() {
       </header>
 
       {lastError && (
-        <div className="error-banner" style={{ margin: '8px 14px 0', borderRadius: 10 }}>
+        <div className="error-banner" style={{ margin: '10px 14px 0' }}>
           {tError(lastError)}
         </div>
       )}
@@ -236,11 +239,11 @@ export default function PlayPage() {
       {(activeState === SESSION_STATES.DRAFT || activeState === SESSION_STATES.LOBBY_OPEN) && (
         <section className="play-center-screen">
           <div className="pulse-ring" aria-hidden="true">
-            🎉
+            <SymbolIcon symbolId="CIRCLE" size={26} color="#FBBF24" />
           </div>
           <span className="badge badge-live">{t('youreIn')}</span>
-          <h2 style={{ margin: 0, fontSize: '1.9rem' }}>{t('watchBigScreen')}</h2>
-          <p style={{ color: 'var(--text-muted)', maxWidth: 320, margin: 0, lineHeight: 1.5 }}>
+          <h2 style={{ margin: 0, fontSize: '1.85rem' }}>{t('watchBigScreen')}</h2>
+          <p style={{ color: 'rgba(255,255,255,0.86)', maxWidth: 310, margin: 0, lineHeight: 1.5 }}>
             {t('spotSavedBody')}
           </p>
         </section>
@@ -250,9 +253,9 @@ export default function PlayPage() {
         activeState === SESSION_STATES.QUESTION_PREVIEW) && (
         <section className="play-center-screen">
           <div className="pulse-ring" aria-hidden="true">
-            👀
+            <SymbolIcon symbolId="DIAMOND" size={26} color="#FFFFFF" />
           </div>
-          <span className="badge">
+          <span className="badge badge-stage">
             {activeState === SESSION_STATES.QUESTION_PREVIEW
               ? t('questionOf', {
                   current: (gameState?.questionIndex ?? 0) + 1,
@@ -260,18 +263,18 @@ export default function PlayPage() {
                 })
               : t('startingSoon')}
           </span>
-          <h2 style={{ margin: 0, fontSize: '1.95rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.85rem' }}>
             {activeState === SESSION_STATES.QUESTION_PREVIEW
               ? t('eyesOnScreen')
               : t('waitingQuestion1')}
           </h2>
-          <p style={{ color: 'var(--text-muted)', margin: 0 }}>{t('buttonsUnlockHint')}</p>
+          <p style={{ color: 'rgba(255,255,255,0.85)', margin: 0 }}>{t('buttonsUnlockHint')}</p>
         </section>
       )}
 
       {activeState === SESSION_STATES.QUESTION_ACTIVE && (
         <>
-          <section className="play-pad-grid" aria-label="Answer Symbol Pad">
+          <section className="play-pad-grid" aria-label="Answer Pad">
             {SYMBOLS.map((sym) => {
               const isChosen = lockedChoice === sym.id;
               const isDimmed = Boolean(lockedChoice) && !isChosen;
@@ -297,9 +300,6 @@ export default function PlayPage() {
       {activeState === SESSION_STATES.QUESTION_REVEAL && (
         <section className="play-center-screen">
           <div className={`result-card ${personal.isCorrect ? 'correct' : 'wrong'}`}>
-            <div style={{ fontSize: '2.4rem' }}>
-              {personal.isCorrect ? '🎯' : personal.timedOut ? '⏰' : '😅'}
-            </div>
             <div className="display-font" style={{ fontSize: '2rem', fontWeight: 900 }}>
               {personal.isCorrect
                 ? t('correctResult')
@@ -307,26 +307,22 @@ export default function PlayPage() {
                   ? t('timesUpResult')
                   : t('incorrectResult')}
             </div>
-            <div className="display-font" style={{ fontSize: '2.5rem', fontWeight: 900 }}>
+            <div className="display-font" style={{ fontSize: '2.4rem', fontWeight: 900 }}>
               +{personal.pointsAwarded || 0} pts
             </div>
             {personal.streak > 0 && (
               <span
                 className="badge"
-                style={{
-                  background: 'rgba(255,255,255,0.2)',
-                  color: '#fff',
-                  borderColor: 'rgba(255,255,255,0.4)',
-                }}
+                style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}
               >
                 {t('streakBadge', { count: personal.streak })}
               </span>
             )}
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, marginTop: 4 }}>
+            <div style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: 4 }}>
               {t('totalScoreLabel', { score: (personal.totalScore || 0).toLocaleString() })}
             </div>
             {typeof personal.rank === 'number' && (
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, opacity: 0.95 }}>
+              <div style={{ fontSize: '1.02rem', fontWeight: 700, opacity: 0.95 }}>
                 {personal.rank === 1
                   ? t('rankFirst')
                   : t('rankBehind', {
@@ -343,45 +339,44 @@ export default function PlayPage() {
 
       {activeState === SESSION_STATES.PODIUM_FINAL && (
         <section className="play-center-screen">
-          <div style={{ fontSize: '3rem' }}>{personal.rank && personal.rank <= 3 ? '🏆' : '🎉'}</div>
-          <span className="badge">{t('gameOver')}</span>
-          <h2 style={{ margin: 0, fontSize: '2.1rem' }}>
+          <span className="badge badge-stage">{t('gameOver')}</span>
+          <h2 style={{ margin: 0, fontSize: '2rem' }}>
             {personal.rank ? t('placedRank', { rank: personal.rank }) : t('thanksForPlaying')}
           </h2>
           <div className="card" style={{ width: '100%', maxWidth: 360 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
               <div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
                   {t('finalScore')}
                 </div>
                 <div
                   className="display-font"
-                  style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--accent-gold)' }}
+                  style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--brand-purple)' }}
                 >
                   {(personal.totalScore || 0).toLocaleString()}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
                   {t('accuracy')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.75rem', fontWeight: 900 }}>
+                <div className="display-font" style={{ fontSize: '1.7rem', fontWeight: 800 }}>
                   {personal.correctCount || 0} / {personal.totalQuestions || 0}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
                   {t('bestStreak')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.5rem', fontWeight: 800 }}>
-                  🔥 {personal.bestStreak || 0}
+                <div className="display-font" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
+                  x{personal.bestStreak || 0}
                 </div>
               </div>
               <div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 700 }}>
+                <div style={{ color: 'var(--ink-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
                   {t('playersLabel')}
                 </div>
-                <div className="display-font" style={{ fontSize: '1.5rem', fontWeight: 800 }}>
+                <div className="display-font" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
                   {personal.totalPlayers || '-'}
                 </div>
               </div>

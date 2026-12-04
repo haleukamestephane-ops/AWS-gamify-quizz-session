@@ -2,8 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../lib/i18n.jsx';
 import { stageSound } from '../lib/stageSound.js';
 
-const SHELL_COLORS = ['#FFB703', '#FB7185', '#38BDF8', '#34D399', '#C084FC', '#FFFFFF', '#F97316'];
-const CONFETTI_COLORS = ['#FFB703', '#E11D48', '#2563EB', '#10B981', '#A855F7', '#FFFFFF'];
+const SHELL_COLORS = ['#FBBF24', '#E21B3C', '#1368CE', '#26890C', '#A855F7', '#FFFFFF'];
+const CONFETTI_COLORS = ['#FBBF24', '#E21B3C', '#1368CE', '#26890C', '#A855F7', '#FFFFFF'];
+
+function CrownSvg() {
+  return (
+    <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+      <path
+        d="M6 36L10 14L19 24L24 10L29 24L38 14L42 36H6Z"
+        fill="#F59E0B"
+        stroke="#B45309"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <rect x="6" y="38" width="36" height="4" rx="2" fill="#D97706" />
+    </svg>
+  );
+}
 
 function getGradeLabel(correctCount, totalQuestions, t) {
   const pct = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
@@ -100,7 +115,6 @@ function FireworksCanvas({ active, championActive, burstNonce }) {
       });
     };
 
-    // Initial celebratory bursts
     spawnBurst(width * 0.25, height * 0.28, 36, 4.4);
     spawnBurst(width * 0.75, height * 0.28, 36, 4.4);
 
@@ -113,16 +127,15 @@ function FireworksCanvas({ active, championActive, burstNonce }) {
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'lighter';
 
-      if (frame % 42 === 0) {
+      if (frame % 40 === 0) {
         launchRocket(width * (0.15 + Math.random() * 0.7), height * (0.14 + Math.random() * 0.28));
       }
 
-      // Extra crackling pétards directly around the #1 Champion's pseudo
-      if (championActiveRef.current && frame % 28 === 0) {
+      if (championActiveRef.current && frame % 26 === 0) {
         const angle = Math.random() * Math.PI * 2;
         const rx = width * 0.5 + Math.cos(angle) * (95 + Math.random() * 90);
         const ry = height * 0.32 + Math.sin(angle) * (40 + Math.random() * 48);
-        spawnBurst(rx, ry, 24, 3.6, ['#FFD166', '#FFB703', '#FFFFFF', '#FB7185']);
+        spawnBurst(rx, ry, 24, 3.6, ['#FBBF24', '#E21B3C', '#FFFFFF', '#1368CE']);
       }
 
       for (let i = rockets.length - 1; i >= 0; i -= 1) {
@@ -221,7 +234,7 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
   const showSecond = Boolean(second) && stageStep >= 2;
   const showFirst = Boolean(first) && stageStep >= 3;
 
-  const renderWinnerCard = (player, rank, visible, rankTitle, medal) => {
+  const renderWinnerCard = (player, rank, visible, rankTitle) => {
     if (!player) return null;
     const { pct, label } = getGradeLabel(player.correctCount || 0, totalQuestions, t);
 
@@ -240,14 +253,14 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
                   />
                 ))}
               </div>
-              <div className="champion-crown" aria-hidden="true">
-                👑
+              <div className="champion-crown-wrap">
+                <CrownSvg />
               </div>
             </>
           )}
           <div className="winner-rank-tag">{rankTitle}</div>
           <div className={`winner-pseudo ${rank === 1 ? 'champion-pseudo' : ''}`}>
-            {medal} {player.nickname}
+            {player.nickname}
           </div>
           <div className="winner-score-readout">
             <AnimatedScore target={player.score || 0} active={visible} />
@@ -258,14 +271,12 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
               {player.correctCount || 0}/{totalQuestions} ({pct}%)
             </span>
             {player.bestStreak > 1 && (
-              <span className="winner-meta-pill">🔥 x{player.bestStreak}</span>
+              <span className="winner-meta-pill">x{player.bestStreak}</span>
             )}
           </div>
         </div>
 
-        <div className={`pedestal-block pedestal-${rank}`}>
-          <div className="pedestal-number">#{rank}</div>
-        </div>
+        <div className={`pedestal-block pedestal-${rank}`}>#{rank}</div>
       </div>
     );
   };
@@ -292,9 +303,9 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
       {showFirst && <div className="champion-spotlight" aria-hidden="true" />}
 
       <div className="ceremony-podium-grid">
-        {renderWinnerCard(second, 2, showSecond, t('runnerUpLabel'), '🥈')}
-        {renderWinnerCard(first, 1, showFirst, t('championLabel'), '🏆')}
-        {renderWinnerCard(third, 3, showThird, t('thirdPlaceLabel'), '🥉')}
+        {renderWinnerCard(second, 2, showSecond, t('runnerUpLabel'))}
+        {renderWinnerCard(first, 1, showFirst, t('championLabel'))}
+        {renderWinnerCard(third, 3, showThird, t('thirdPlaceLabel'))}
       </div>
 
       {showFirst && restTop5.length > 0 && (
@@ -307,7 +318,7 @@ export function PodiumCeremony({ podiumTop3 = [], restTop5 = [], totalQuestions 
                 <div key={entry.playerId} className="leaderboard-row">
                   <span>#{entry.rank}</span>
                   <span>{entry.nickname}</span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '1.05rem' }}>
+                  <span style={{ color: 'var(--ink-muted)', fontSize: '1.05rem' }}>
                     {entry.correctCount}/{totalQuestions} ({pct}%)
                   </span>
                   <span style={{ textAlign: 'right' }}>{entry.score.toLocaleString()} pts</span>

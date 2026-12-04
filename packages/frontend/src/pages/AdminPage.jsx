@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  SAMPLE_QUESTIONS,
   SESSION_STATES,
   SYMBOLS,
   TRANSITION_ACTIONS,
@@ -249,12 +248,31 @@ export default function AdminPage() {
     });
   };
 
-  const handleAutoTranslateIndices = async (indices, sourceLang, targetLang, busyId) => {
+  // Smart single-button translator: detects which language each question is missing and fills it
+  const handleSmartTranslate = async (indices, busyId) => {
     setActionError('');
     setTranslatingKey(busyId);
     try {
-      const updated = await translateQuestionsList(questions, indices, sourceLang, targetLang);
-      setQuestions(updated);
+      const enToFr = [];
+      const frToEn = [];
+      for (const idx of indices) {
+        const q = questions[idx];
+        const hasEn = Boolean(getLangValue(q, 'en').trim());
+        const hasFr = Boolean(getLangValue(q, 'fr').trim());
+        if (hasEn && !hasFr) enToFr.push(idx);
+        else if (hasFr && !hasEn) frToEn.push(idx);
+        else if (hasEn) enToFr.push(idx);
+      }
+
+      let next = [...questions];
+      if (enToFr.length > 0) {
+        next = await translateQuestionsList(next, enToFr, 'en', 'fr');
+      }
+      if (frToEn.length > 0) {
+        next = await translateQuestionsList(next, frToEn, 'fr', 'en');
+      }
+
+      setQuestions(next);
       markQuestionsDirty(true);
       setSaveNotice(t('translatedAllNotice'));
       setTimeout(() => setSaveNotice(''), 3500);
@@ -303,7 +321,6 @@ export default function AdminPage() {
         throw new Error('JSON must be a non-empty array');
       }
 
-      // Normalize imported items into canonical bilingual shape
       let normalized = parsed.map((q) => {
         const qField =
           typeof q.text === 'string' && !q.translations && importSourceLang === 'fr'
@@ -374,9 +391,9 @@ export default function AdminPage() {
         <div style={{ position: 'absolute', top: 18, right: 20 }}>
           <LanguageSwitcher />
         </div>
-        <div className="card" style={{ maxWidth: 460, width: '100%' }}>
-          <h2>{t('hostAccessRequired')}</h2>
-          <p style={{ color: 'var(--text-muted)' }}>{t('hostAccessHint')}</p>
+        <div className="card" style={{ maxWidth: 440, width: '100%' }}>
+          <h2 style={{ marginTop: 0 }}>{t('hostAccessRequired')}</h2>
+          <p style={{ color: 'var(--ink-muted)' }}>{t('hostAccessHint')}</p>
           <form
             className="landing-form"
             onSubmit={(e) => {
@@ -406,167 +423,131 @@ export default function AdminPage() {
     sessionMeta?.titleTranslations?.[lang]?.trim() || sessionMeta?.title || 'Live Quiz Show';
 
   return (
-    <main className="admin-page ambient-backdrop">
-      <header className="admin-header">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="badge">{t('hostPanel')}</span>
-            <span className={`badge ${status === 'connected' ? 'badge-live' : ''}`}>
-              {status === 'connected' ? t('liveSync') : t('connectingBadge')}
-            </span>
-            <span className="badge">
-              {t('roomCodeLabel')}: {sessionMeta?.joinCode || '------'}
-            </span>
-            <LanguageSwitcher />
-          </div>
-          <h1 style={{ margin: '8px 0 0', fontSize: '2rem' }}>{localizedTitle}</h1>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Link
-            className="btn btn-primary"
-            to={`/stage/${sessionId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('openBigScreen')}
-          </Link>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => copyLink(`/play/${sessionId}`, 'player')}
-          >
-            {copiedLabel === 'player' ? t('copied') : t('copyPlayerLink')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() =>
-              copyLink(`/admin/${sessionId}?token=${encodeURIComponent(adminToken)}`, 'cohost')
-            }
-          >
-            {copiedLabel === 'cohost' ? t('copied') : t('inviteCohost')}
-          </button>
-        </div>
-      </header>
-
-      {(loadError || actionError) && <div className="error-banner">{loadError || actionError}</div>}
-
-      <section className="admin-layout">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0 }}>{t('stageControl')}</h2>
-              <span className="badge">{dict.stateLabels[currentState] || currentState}</span>
+    <main className="admin-shell">
+      <div className="admin-inner">
+        <header className="admin-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className="badge">{t('hostPanel')}</span>
+              <span className={`badge ${status === 'connected' ? 'badge-live' : ''}`}>
+                {status === 'connected' && <span className="live-dot" />}
+                {status === 'connected' ? t('liveSync') : t('connectingBadge')}
+              </span>
+              <span className="badge">
+                {t('roomCodeLabel')}: {sessionMeta?.joinCode || '------'}
+              </span>
+              <LanguageSwitcher />
             </div>
-            <p style={{ color: 'var(--text-muted)', marginTop: 6 }}>{t('keyboardHint')}</p>
+            <h1 style={{ margin: '8px 0 0', fontSize: '1.75rem' }}>{localizedTitle}</h1>
+          </div>
 
-            {primaryAction && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '16px 20px', fontSize: '1.15rem', marginBottom: 14 }}
-                disabled={busyTransition}
-                onClick={() => triggerTransition(primaryAction.action)}
-              >
-                {busyTransition ? t('updating') : primaryAction.label}
-              </button>
-            )}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Link
+              className="btn btn-primary"
+              to={`/stage/${sessionId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('openBigScreen')}
+            </Link>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => copyLink(`/play/${sessionId}`, 'player')}
+            >
+              {copiedLabel === 'player' ? t('copied') : t('copyPlayerLink')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() =>
+                copyLink(`/admin/${sessionId}?token=${encodeURIComponent(adminToken)}`, 'cohost')
+              }
+            >
+              {copiedLabel === 'cohost' ? t('copied') : t('inviteCohost')}
+            </button>
+          </div>
+        </header>
 
-            {currentState !== SESSION_STATES.DRAFT &&
-              currentState !== SESSION_STATES.PODIUM_FINAL && (
+        {(loadError || actionError) && <div className="error-banner">{loadError || actionError}</div>}
+
+        <section className="admin-layout">
+          {/* Left: Run the Quiz */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="admin-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <h2 style={{ margin: 0 }}>{t('stageControl')}</h2>
+                <span className="badge">{dict.stateLabels[currentState] || currentState}</span>
+              </div>
+              <p style={{ color: 'var(--ink-muted)', marginTop: 6, fontSize: '0.92rem' }}>
+                {t('keyboardHint')}
+              </p>
+
+              {primaryAction && (
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-primary"
+                  style={{ width: '100%', padding: '15px 20px', fontSize: '1.08rem', marginBottom: 12 }}
                   disabled={busyTransition}
-                  onClick={() => triggerTransition(TRANSITION_ACTIONS.FINISH_GAME)}
+                  onClick={() => triggerTransition(primaryAction.action)}
                 >
-                  {t('endQuizBtn')}
+                  {busyTransition ? t('updating') : primaryAction.label}
                 </button>
               )}
 
-            <div className="room-pulse-grid">
-              <div className="room-pulse-box">
-                <div className="room-pulse-val">{live?.playerCount ?? 0}</div>
-                <div className="room-pulse-label">{t('joinedStat')}</div>
-              </div>
-              <div className="room-pulse-box">
-                <div className="room-pulse-val">{live?.connectedCounts?.players ?? 0}</div>
-                <div className="room-pulse-label">{t('onlineNowStat')}</div>
-              </div>
-              <div className="room-pulse-box">
-                <div className="room-pulse-val">{live?.answerCount ?? 0}</div>
-                <div className="room-pulse-label">{t('answeredStat')}</div>
+              {currentState !== SESSION_STATES.DRAFT &&
+                currentState !== SESSION_STATES.PODIUM_FINAL && (
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={busyTransition}
+                    onClick={() => triggerTransition(TRANSITION_ACTIONS.FINISH_GAME)}
+                  >
+                    {t('endQuizBtn')}
+                  </button>
+                )}
+
+              <div className="room-pulse-grid">
+                <div className="room-pulse-box">
+                  <div className="room-pulse-val">{live?.playerCount ?? 0}</div>
+                  <div className="room-pulse-label">{t('joinedStat')}</div>
+                </div>
+                <div className="room-pulse-box">
+                  <div className="room-pulse-val">{live?.connectedCounts?.players ?? 0}</div>
+                  <div className="room-pulse-label">{t('onlineNowStat')}</div>
+                </div>
+                <div className="room-pulse-box">
+                  <div className="room-pulse-val">{live?.answerCount ?? 0}</div>
+                  <div className="room-pulse-label">{t('answeredStat')}</div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="card">
-            <h2 style={{ margin: '0 0 10px' }}>
-              {currentState === SESSION_STATES.PODIUM_FINAL
-                ? t('fullFinalRankingsTitle')
-                : t('whatsOnStage')}
-            </h2>
-            {currentState === SESSION_STATES.PODIUM_FINAL &&
-            (live?.finalStandings || top5).length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(live?.finalStandings || top5).map((row) => {
-                  const totalQ = live?.totalQuestions || questions.length || 1;
-                  const pct = Math.round(((row.correctCount || 0) / totalQ) * 100);
-                  const medal =
-                    row.rank === 1 ? '👑' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : '';
-                  return (
-                    <div
-                      key={row.playerId}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '10px 12px',
-                        background:
-                          row.rank <= 3
-                            ? 'rgba(255, 183, 3, 0.16)'
-                            : 'rgba(13, 10, 36, 0.45)',
-                        border:
-                          row.rank === 1
-                            ? '1px solid rgba(255, 183, 3, 0.55)'
-                            : '1px solid transparent',
-                        borderRadius: 10,
-                        fontWeight: 700,
-                      }}
-                    >
-                      <span>
-                        {medal} #{row.rank} {row.nickname}
-                      </span>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                        {row.correctCount}/{totalQ} ({pct}%)
-                      </span>
-                      <span style={{ color: 'var(--accent-gold)' }}>
-                        {row.score.toLocaleString()} pts
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : live?.questionData ? (
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.4 }}>
-                  Q{(live.questionIndex ?? 0) + 1} / {live.totalQuestions}:{' '}
-                  {pickLocalizedText(live.questionData, lang)}
-                </div>
-                {top5.length > 0 && (
-                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                      {t('currentTop5')}
-                    </div>
-                    {top5.map((row) => (
+            <div className="admin-card">
+              <h2 style={{ margin: '0 0 10px' }}>
+                {currentState === SESSION_STATES.PODIUM_FINAL
+                  ? t('fullFinalRankingsTitle')
+                  : t('whatsOnStage')}
+              </h2>
+              {currentState === SESSION_STATES.PODIUM_FINAL &&
+              (live?.finalStandings || top5).length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {(live?.finalStandings || top5).map((row) => {
+                    const totalQ = live?.totalQuestions || questions.length || 1;
+                    const pct = Math.round(((row.correctCount || 0) / totalQ) * 100);
+                    return (
                       <div
                         key={row.playerId}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
-                          padding: '8px 12px',
-                          background: 'rgba(13, 10, 36, 0.45)',
+                          alignItems: 'center',
+                          padding: '10px 12px',
+                          background: row.rank <= 3 ? '#fef3c7' : 'var(--surface-soft)',
+                          border:
+                            row.rank === 1
+                              ? '1px solid #f59e0b'
+                              : '1px solid var(--border-light)',
                           borderRadius: 10,
                           fontWeight: 700,
                         }}
@@ -574,304 +555,306 @@ export default function AdminPage() {
                         <span>
                           #{row.rank} {row.nickname}
                         </span>
-                        <span style={{ color: 'var(--accent-gold)' }}>
+                        <span style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
+                          {row.correctCount}/{totalQ} ({pct}%)
+                        </span>
+                        <span style={{ color: 'var(--brand-purple)' }}>
                           {row.score.toLocaleString()} pts
                         </span>
                       </div>
-                    ))}
+                    );
+                  })}
+                </div>
+              ) : live?.questionData ? (
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.4 }}>
+                    Q{(live.questionIndex ?? 0) + 1} / {live.totalQuestions}:{' '}
+                    {pickLocalizedText(live.questionData, lang)}
                   </div>
-                )}
-              </div>
-            ) : (
-              <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                {currentState === SESSION_STATES.LOBBY_OPEN
-                  ? t('lobbyOpenHint')
-                  : currentState === SESSION_STATES.LOBBY_FROZEN
-                    ? t('lobbyFrozenHint')
-                    : t('draftHint')}
-              </p>
-            )}
+                  {top5.length > 0 && (
+                    <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', fontWeight: 700 }}>
+                        {t('currentTop5')}
+                      </div>
+                      {top5.map((row) => (
+                        <div
+                          key={row.playerId}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            padding: '8px 12px',
+                            background: 'var(--surface-soft)',
+                            borderRadius: 10,
+                            fontWeight: 700,
+                          }}
+                        >
+                          <span>
+                            #{row.rank} {row.nickname}
+                          </span>
+                          <span style={{ color: 'var(--brand-purple)' }}>
+                            {row.score.toLocaleString()} pts
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p style={{ color: 'var(--ink-muted)', margin: 0 }}>
+                  {currentState === SESSION_STATES.LOBBY_OPEN
+                    ? t('lobbyOpenHint')
+                    : currentState === SESSION_STATES.LOBBY_FROZEN
+                      ? t('lobbyFrozenHint')
+                      : t('draftHint')}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Right: Bilingual Question Builder */}
-        <div className="card">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 10,
-              marginBottom: 14,
-            }}
-          >
-            <h2 style={{ margin: 0 }}>{t('questionsTitle', { count: questions.length })}</h2>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={Boolean(translatingKey) || questions.length === 0}
-                onClick={() => handleAutoTranslateIndices(allIndices, 'en', 'fr', 'all-fr')}
-              >
-                {translatingKey === 'all-fr' ? t('translating') : t('translateAllEnToFr')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={Boolean(translatingKey) || questions.length === 0}
-                onClick={() => handleAutoTranslateIndices(allIndices, 'fr', 'en', 'all-en')}
-              >
-                {translatingKey === 'all-en' ? t('translating') : t('translateAllFrToEn')}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleOpenJsonImport}>
-                {showJsonPanel ? t('closeImport') : t('bulkImport')}
-              </button>
+          {/* Right: Bilingual Question Builder */}
+          <div className="admin-card">
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginBottom: 14,
+              }}
+            >
+              <h2 style={{ margin: 0 }}>{t('questionsTitle', { count: questions.length })}</h2>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={Boolean(translatingKey) || questions.length === 0}
+                  onClick={() => handleSmartTranslate(allIndices, 'all')}
+                >
+                  {translatingKey === 'all' ? t('translating') : t('autoTranslateMissing')}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleOpenJsonImport}>
+                  {showJsonPanel ? t('closeImport') : t('advancedImportToggle')}
+                </button>
+              </div>
+            </div>
+
+            {dirtyQuestions && (
+              <div className="badge" style={{ marginBottom: 12, marginRight: 8 }}>
+                {t('unsavedEdits')}
+              </div>
+            )}
+            {saveNotice && (
+              <div className="badge badge-live" style={{ marginBottom: 12 }}>
+                {saveNotice}
+              </div>
+            )}
+
+            {showJsonPanel && (
+              <div style={{ marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', margin: 0 }}>
+                  {t('importHint')}
+                </p>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <select
+                    className="input"
+                    style={{ width: 'auto', padding: '8px 12px' }}
+                    value={importSourceLang}
+                    onChange={(e) => setImportSourceLang(e.target.value)}
+                  >
+                    <option value="en">{t('importSourceEn')}</option>
+                    <option value="fr">{t('importSourceFr')}</option>
+                  </select>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.9rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={importAutoTranslate}
+                      onChange={(e) => setImportAutoTranslate(e.target.checked)}
+                    />
+                    {t('autoTranslateOnImport')}
+                  </label>
+                </div>
+                <textarea
+                  className="input"
+                  rows={8}
+                  style={{ fontSize: '0.86rem' }}
+                  value={jsonText}
+                  onChange={(e) => setJsonText(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={translatingKey === 'import'}
+                  onClick={handleApplyJson}
+                >
+                  {translatingKey === 'import' ? t('translating') : t('importAndSave')}
+                </button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {questions.map((q, qIdx) => {
+                const qHasBoth =
+                  hasBothLanguages(q) && q.options.every((opt) => hasBothLanguages(opt));
+                const qMissingFr = !getLangValue(q, 'fr').trim();
+
+                return (
+                  <div key={qIdx} className="question-editor-card">
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong>{t('questionHeader', { num: qIdx + 1 })}</strong>
+                        <span className={`badge ${qHasBoth ? 'badge-live' : ''}`}>
+                          {qHasBoth
+                            ? t('bilingualReady')
+                            : qMissingFr
+                              ? t('missingFr')
+                              : t('missingEn')}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                          disabled={Boolean(translatingKey)}
+                          onClick={() => handleSmartTranslate([qIdx], `q-${qIdx}`)}
+                        >
+                          {translatingKey === `q-${qIdx}`
+                            ? t('translating')
+                            : t('translateQuestionBtn')}
+                        </button>
+                        <label style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
+                          {t('timeLabel')}:
+                          <select
+                            className="input"
+                            style={{ width: 80, padding: '6px 8px', marginLeft: 6, display: 'inline-block' }}
+                            value={q.durationMs}
+                            onChange={(e) =>
+                              updateQuestionField(qIdx, { durationMs: Number(e.target.value) || 8000 })
+                            }
+                          >
+                            <option value={5000}>5s</option>
+                            <option value={8000}>8s</option>
+                            <option value={10000}>10s</option>
+                            <option value={15000}>15s</option>
+                            <option value={20000}>20s</option>
+                          </select>
+                        </label>
+                        {questions.length > 1 && (
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                            onClick={() => {
+                              markQuestionsDirty(true);
+                              setQuestions((prev) => prev.filter((_, i) => i !== qIdx));
+                            }}
+                          >
+                            {t('removeBtn')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="bilingual-input-pair">
+                      <input
+                        className="input"
+                        value={getLangValue(q, 'en')}
+                        onChange={(e) => updateQuestionLang(qIdx, 'en', e.target.value)}
+                        placeholder={t('questionPromptEnPlaceholder')}
+                      />
+                      <input
+                        className="input"
+                        value={getLangValue(q, 'fr')}
+                        onChange={(e) => updateQuestionLang(qIdx, 'fr', e.target.value)}
+                        placeholder={t('questionPromptFrPlaceholder')}
+                      />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      {SYMBOLS.map((sym) => {
+                        const opt = q.options.find((o) => o.symbol === sym.id) || { text: '' };
+                        const isCorrect = q.correctSymbol === sym.id;
+                        return (
+                          <div
+                            key={sym.id}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                              background: isCorrect ? '#ecfdf5' : '#ffffff',
+                              border: isCorrect
+                                ? '2px solid #10b981'
+                                : '1px solid var(--border-light)',
+                              borderRadius: 10,
+                              padding: 8,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <input
+                                type="radio"
+                                name={`correct-${qIdx}`}
+                                checked={isCorrect}
+                                onChange={() => updateQuestionField(qIdx, { correctSymbol: sym.id })}
+                                title={sym.label}
+                              />
+                              <span style={{ color: sym.color, fontWeight: 900 }}>{sym.glyph}</span>
+                              <input
+                                className="input"
+                                style={{ padding: '6px 8px', fontSize: '0.86rem' }}
+                                value={getLangValue(opt, 'en')}
+                                placeholder={t('optionEnPlaceholder')}
+                                onChange={(e) => updateOptionLang(qIdx, sym.id, 'en', e.target.value)}
+                              />
+                            </div>
+                            <input
+                              className="input"
+                              style={{ padding: '6px 8px', fontSize: '0.86rem' }}
+                              value={getLangValue(opt, 'fr')}
+                              placeholder={t('optionFrPlaceholder')}
+                              onChange={(e) => updateOptionLang(qIdx, sym.id, 'fr', e.target.value)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => {
                   markQuestionsDirty(true);
-                  setQuestions(SAMPLE_QUESTIONS);
+                  setQuestions((prev) => [...prev, createBlankQuestion()]);
                 }}
               >
-                {t('sampleQuestions')}
+                {t('addQuestion')}
               </button>
-            </div>
-          </div>
-
-          {dirtyQuestions && (
-            <div className="badge" style={{ marginBottom: 12, marginRight: 8 }}>
-              {t('unsavedEdits')}
-            </div>
-          )}
-          {saveNotice && (
-            <div className="badge badge-live" style={{ marginBottom: 12 }}>
-              {saveNotice}
-            </div>
-          )}
-
-          {showJsonPanel && (
-            <div style={{ marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
-                {t('importHint')}
-              </p>
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select
-                  className="input"
-                  style={{ width: 'auto', padding: '8px 12px' }}
-                  value={importSourceLang}
-                  onChange={(e) => setImportSourceLang(e.target.value)}
-                >
-                  <option value="en">{t('importSourceEn')}</option>
-                  <option value="fr">{t('importSourceFr')}</option>
-                </select>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.9rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={importAutoTranslate}
-                    onChange={(e) => setImportAutoTranslate(e.target.checked)}
-                  />
-                  {t('autoTranslateOnImport')}
-                </label>
-              </div>
-              <textarea
-                className="input"
-                rows={10}
-                style={{ fontSize: '0.88rem' }}
-                value={jsonText}
-                onChange={(e) => setJsonText(e.target.value)}
-              />
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={translatingKey === 'import'}
-                onClick={handleApplyJson}
+                style={{ flex: 1 }}
+                onClick={() => handleSaveQuestions(questions)}
               >
-                {translatingKey === 'import' ? t('translating') : t('importAndSave')}
+                {t('saveQuestions')}
               </button>
             </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {questions.map((q, qIdx) => {
-              const qHasBoth =
-                hasBothLanguages(q) && q.options.every((opt) => hasBothLanguages(opt));
-              const qMissingFr = !getLangValue(q, 'fr').trim();
-
-              return (
-                <div key={qIdx} className="question-editor-card">
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong>{t('questionHeader', { num: qIdx + 1 })}</strong>
-                      <span className={`badge ${qHasBoth ? 'badge-live' : ''}`}>
-                        {qHasBoth
-                          ? t('bilingualReady')
-                          : qMissingFr
-                            ? t('missingFr')
-                            : t('missingEn')}
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: '6px 10px', fontSize: '0.8rem' }}
-                        disabled={Boolean(translatingKey)}
-                        onClick={() =>
-                          handleAutoTranslateIndices([qIdx], 'en', 'fr', `q-${qIdx}-fr`)
-                        }
-                      >
-                        {translatingKey === `q-${qIdx}-fr`
-                          ? t('translating')
-                          : t('autoTranslateQuestionEnFr')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: '6px 10px', fontSize: '0.8rem' }}
-                        disabled={Boolean(translatingKey)}
-                        onClick={() =>
-                          handleAutoTranslateIndices([qIdx], 'fr', 'en', `q-${qIdx}-en`)
-                        }
-                      >
-                        {translatingKey === `q-${qIdx}-en`
-                          ? t('translating')
-                          : t('autoTranslateQuestionFrEn')}
-                      </button>
-                      <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                        {t('timeLabel')}
-                        <select
-                          className="input"
-                          style={{ width: 84, padding: '6px 8px', marginLeft: 6, display: 'inline-block' }}
-                          value={q.durationMs}
-                          onChange={(e) =>
-                            updateQuestionField(qIdx, { durationMs: Number(e.target.value) || 8000 })
-                          }
-                        >
-                          <option value={5000}>5s</option>
-                          <option value={8000}>8s</option>
-                          <option value={10000}>10s</option>
-                          <option value={15000}>15s</option>
-                          <option value={20000}>20s</option>
-                        </select>
-                      </label>
-                      {questions.length > 1 && (
-                        <button
-                          type="button"
-                          className="btn btn-danger"
-                          style={{ padding: '6px 10px', fontSize: '0.82rem' }}
-                          onClick={() => {
-                            markQuestionsDirty(true);
-                            setQuestions((prev) => prev.filter((_, i) => i !== qIdx));
-                          }}
-                        >
-                          {t('removeBtn')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="bilingual-input-pair">
-                    <input
-                      className="input"
-                      value={getLangValue(q, 'en')}
-                      onChange={(e) => updateQuestionLang(qIdx, 'en', e.target.value)}
-                      placeholder={t('questionPromptEnPlaceholder')}
-                    />
-                    <input
-                      className="input"
-                      value={getLangValue(q, 'fr')}
-                      onChange={(e) => updateQuestionLang(qIdx, 'fr', e.target.value)}
-                      placeholder={t('questionPromptFrPlaceholder')}
-                    />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    {SYMBOLS.map((sym) => {
-                      const opt = q.options.find((o) => o.symbol === sym.id) || { text: '' };
-                      const isCorrect = q.correctSymbol === sym.id;
-                      return (
-                        <div
-                          key={sym.id}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 6,
-                            background: isCorrect
-                              ? 'rgba(16, 185, 129, 0.22)'
-                              : 'rgba(20, 17, 50, 0.65)',
-                            border: isCorrect
-                              ? '2px solid #34d399'
-                              : '1px solid var(--border-subtle)',
-                            borderRadius: 10,
-                            padding: 8,
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <input
-                              type="radio"
-                              name={`correct-${qIdx}`}
-                              checked={isCorrect}
-                              onChange={() => updateQuestionField(qIdx, { correctSymbol: sym.id })}
-                              title={sym.label}
-                            />
-                            <span style={{ color: sym.color, fontWeight: 900 }}>{sym.glyph}</span>
-                            <input
-                              className="input"
-                              style={{ padding: '6px 8px', fontSize: '0.86rem' }}
-                              value={getLangValue(opt, 'en')}
-                              placeholder={t('optionEnPlaceholder')}
-                              onChange={(e) => updateOptionLang(qIdx, sym.id, 'en', e.target.value)}
-                            />
-                          </div>
-                          <input
-                            className="input"
-                            style={{ padding: '6px 8px', fontSize: '0.86rem' }}
-                            value={getLangValue(opt, 'fr')}
-                            placeholder={t('optionFrPlaceholder')}
-                            onChange={(e) => updateOptionLang(qIdx, sym.id, 'fr', e.target.value)}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
           </div>
-
-          <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                markQuestionsDirty(true);
-                setQuestions((prev) => [...prev, createBlankQuestion()]);
-              }}
-            >
-              {t('addQuestion')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-              onClick={() => handleSaveQuestions(questions)}
-            >
-              {t('saveQuestions')}
-            </button>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
