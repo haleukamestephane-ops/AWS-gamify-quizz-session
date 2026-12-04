@@ -172,6 +172,7 @@ class MemoryStore {
     return {
       sessionId: session.sessionId,
       title: session.title,
+      titleTranslations: session.titleTranslations || null,
       joinCode: session.joinCode,
       state: session.state,
       playerCount: all.length,
@@ -469,6 +470,7 @@ class RedisStore {
     return {
       sessionId: session.sessionId,
       title: session.title,
+      titleTranslations: session.titleTranslations || null,
       joinCode: session.joinCode,
       state: session.state,
       playerCount,

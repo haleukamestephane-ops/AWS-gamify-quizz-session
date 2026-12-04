@@ -5,6 +5,7 @@
   "exports": {
     ".": "./index.js",
     "./constants": "./constants.js",
+    "./i18n": "./i18n.js",
     "./sanitize": "./sanitize.js",
     "./scoring": "./scoring.js"
   }

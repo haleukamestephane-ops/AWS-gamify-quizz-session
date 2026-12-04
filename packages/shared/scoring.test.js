@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAnswerScore, validateAnswerTiming } from './scoring.js';
 import { sanitizeNickname, normalizeNicknameKey } from './sanitize.js';
+import { normalizeBilingualField, pickLocalizedText, hasBothLanguages } from './i18n.js';
 
 test('scoring verification example: 6000ms duration, 5000ms remaining -> 916 pts', () => {
   const res = calculateAnswerScore({
@@ -107,6 +108,22 @@ test('nickname sanitizer and uniqueness key normalization', () => {
     ok: true,
     nickname: 'CloudNinja',
   });
-  assert.equal(sanitizeNickname('badfuckname').ok, false);
+  assert.deepEqual(sanitizeNickname('  Élodie  '), {
+    ok: true,
+    nickname: 'Élodie',
+  });
+  assert.equal(sanitizeNickname('badfuckname').code, 'NICKNAME_PROFANE');
   assert.equal(normalizeNicknameKey('  Alice  '), 'alice');
+});
+
+test('bilingual field normalization and localization resolution', () => {
+  const fromObject = normalizeBilingualField({ en: 'Hello', fr: 'Bonjour' });
+  assert.equal(fromObject.text, 'Hello');
+  assert.equal(pickLocalizedText(fromObject, 'en'), 'Hello');
+  assert.equal(pickLocalizedText(fromObject, 'fr'), 'Bonjour');
+  assert.equal(hasBothLanguages(fromObject), true);
+
+  const enOnly = normalizeBilingualField('Question only in English');
+  assert.equal(pickLocalizedText(enOnly, 'fr'), 'Question only in English');
+  assert.equal(hasBothLanguages(enOnly), false);
 });

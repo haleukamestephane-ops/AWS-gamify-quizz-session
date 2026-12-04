@@ -1,17 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { SESSION_STATES, SYMBOL_MAP, TIMING } from '@aws-gamify/shared';
+import { SESSION_STATES, SYMBOL_MAP, TIMING, pickLocalizedText } from '@aws-gamify/shared';
 import { apiFetch } from '../lib/api.js';
+import { LanguageSwitcher, useLanguage } from '../lib/i18n.jsx';
 import { useQuizSocket } from '../lib/useQuizSocket.js';
 import { stageSound } from '../lib/stageSound.js';
 import { SymbolIcon } from '../components/SymbolIcon.jsx';
 
 const PILL_COLORS = ['#E11D48', '#2563EB', '#D97706', '#059669', '#7C3AED', '#DB2777', '#0891B2'];
 const CONFETTI_COLORS = ['#FFB703', '#E11D48', '#2563EB', '#10B981', '#A855F7', '#FFFFFF'];
+const STAGE_MODE_KEY = 'livequiz:stageMode';
 
 export default function StagePage() {
   const { sessionId } = useParams();
+  const { lang, setLang, t, tError } = useLanguage();
+
+  const [stageMode, setStageMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STAGE_MODE_KEY);
+      if (saved === 'en' || saved === 'fr' || saved === 'both') return saved;
+    } catch {
+      // ignore
+    }
+    return 'both';
+  });
+
+  const handleStageModeChange = (mode) => {
+    setStageMode(mode);
+    try {
+      localStorage.setItem(STAGE_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+    if (mode === 'en' || mode === 'fr') {
+      setLang(mode);
+    }
+  };
+
   const [lobby, setLobby] = useState(null);
   const [lobbyError, setLobbyError] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -59,7 +85,7 @@ export default function StagePage() {
           setLobbyError('');
         }
       } catch (err) {
-        if (active) setLobbyError(err.message || 'Session not found');
+        if (active) setLobbyError(tError(err.message));
       }
     };
 
@@ -69,7 +95,7 @@ export default function StagePage() {
       active = false;
       clearInterval(timer);
     };
-  }, [sessionId, wsEnabled]);
+  }, [sessionId, wsEnabled, tError]);
 
   const { gameState, status } = useQuizSocket({
     enabled: wsEnabled,
@@ -78,7 +104,6 @@ export default function StagePage() {
 
   const activeState = gameState?.state || lobby?.state || SESSION_STATES.DRAFT;
 
-  // Stage sound effects on state transitions
   useEffect(() => {
     const key = `${activeState}:${gameState?.questionIndex ?? 0}`;
     if (lastSoundStateRef.current === key) return;
@@ -92,7 +117,6 @@ export default function StagePage() {
     }
   }, [activeState, gameState?.questionIndex]);
 
-  // 3-2-1 reading buffer countdown
   useEffect(() => {
     if (activeState !== SESSION_STATES.QUESTION_PREVIEW) {
       setPreviewSecs(3);
@@ -107,7 +131,6 @@ export default function StagePage() {
     };
   }, [activeState, gameState?.questionIndex]);
 
-  // Smooth countdown bar via requestAnimationFrame during QUESTION_ACTIVE
   useEffect(() => {
     if (activeState !== SESSION_STATES.QUESTION_ACTIVE || !gameState?.durationMs) {
       setCountdownPct(100);
@@ -171,18 +194,45 @@ export default function StagePage() {
     }
   };
 
+  const renderStageLanguagePill = () => (
+    <LanguageSwitcher
+      value={stageMode}
+      onChange={handleStageModeChange}
+      extraOptions={[
+        { id: 'en', label: 'EN' },
+        { id: 'fr', label: 'FR' },
+        { id: 'both', label: 'EN + FR' },
+      ]}
+    />
+  );
+
   if (lobbyError && !gameState) {
     return (
-      <main className="stage-page ambient-backdrop" style={{ justifyContent: 'center', alignItems: 'center' }}>
+      <main
+        className="stage-page ambient-backdrop"
+        style={{ justifyContent: 'center', alignItems: 'center' }}
+      >
         <div className="card" style={{ maxWidth: 520, textAlign: 'center' }}>
-          <h2>Stage Unavailable</h2>
+          <h2>{t('stageUnavailable')}</h2>
           <p className="error-banner">{lobbyError}</p>
         </div>
       </main>
     );
   }
 
-  const title = gameState?.title || lobby?.title || 'Live Quiz Show';
+  const titleObj = {
+    text: gameState?.title || lobby?.title || 'Live Quiz Show',
+    translations: gameState?.titleTranslations || lobby?.titleTranslations || null,
+  };
+  const titleEn = pickLocalizedText(titleObj, 'en');
+  const titleFr = pickLocalizedText(titleObj, 'fr');
+  const displayTitle =
+    stageMode === 'both'
+      ? titleEn !== titleFr && titleFr
+        ? `${titleEn} / ${titleFr}`
+        : titleEn
+      : pickLocalizedText(titleObj, stageMode);
+
   const joinCode = gameState?.joinCode || lobby?.joinCode || '------';
   const playerCount = gameState?.playerCount ?? lobby?.playerCount ?? 0;
 
@@ -192,17 +242,18 @@ export default function StagePage() {
         <header className="stage-topbar">
           <div>
             <span className="badge">
-              {activeState === SESSION_STATES.DRAFT ? 'Setting Up...' : 'Join Now'}
+              {activeState === SESSION_STATES.DRAFT ? t('settingUp') : t('joinNow')}
             </span>
-            <h1 style={{ margin: '6px 0 0', fontSize: '2.1rem' }}>{title}</h1>
+            <h1 style={{ margin: '6px 0 0', fontSize: '2rem' }}>{displayTitle}</h1>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            {renderStageLanguagePill()}
             <button type="button" className="btn btn-secondary" onClick={toggleSound}>
-              {soundEnabled ? '🔊 Sound On' : '🔇 Sound Off'}
+              {soundEnabled ? t('soundOn') : t('soundOff')}
             </button>
             <div style={{ textAlign: 'right' }}>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem', fontWeight: 700 }}>
-                ROOM CODE
+                {t('roomCodeLabel')}
               </div>
               <div className="stage-room-code" style={{ fontSize: '2.3rem' }}>
                 {joinCode}
@@ -214,7 +265,7 @@ export default function StagePage() {
         <section className="stage-lobby-grid">
           <div className="stage-qr-panel">
             <div className="stage-qr-box">
-              {qrDataUrl ? <img src={qrDataUrl} alt="Join Quiz QR Code" /> : <span>Loading QR...</span>}
+              {qrDataUrl ? <img src={qrDataUrl} alt="QR Code" /> : <span>{t('loadingQr')}</span>}
             </div>
             <div className="stage-room-code">{joinCode}</div>
             <div className="stage-join-url">{joinUrl}</div>
@@ -222,12 +273,12 @@ export default function StagePage() {
 
           <div className="stage-players-panel">
             <div className="stage-player-count-big">
-              <span key={playerCount}>{playerCount}</span> {playerCount === 1 ? 'Player' : 'Players'} Ready
+              <span key={playerCount}>{playerCount}</span>{' '}
+              {playerCount === 1 ? t('playerWordSingular') : t('playerWordPlural')}{' '}
+              {t('readySuffix')}
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '1.25rem', margin: 0 }}>
-              {activeState === SESSION_STATES.DRAFT
-                ? 'Waiting for the host to open registration...'
-                : 'Scan the QR code or enter the code above on your phone to join!'}
+              {activeState === SESSION_STATES.DRAFT ? t('waitingHostLobby') : t('scanQrPrompt')}
             </p>
             <div className="nickname-cloud">
               {(lobby?.recentNicknames || []).map((name, idx) => {
@@ -255,24 +306,25 @@ export default function StagePage() {
     return (
       <main className="stage-page ambient-backdrop">
         <header className="stage-topbar">
-          <h1 style={{ margin: 0, fontSize: '2rem' }}>{title}</h1>
+          <h1 style={{ margin: 0, fontSize: '2rem' }}>{displayTitle}</h1>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            {renderStageLanguagePill()}
             <button type="button" className="btn btn-secondary" onClick={toggleSound}>
-              {soundEnabled ? '🔊 Sound On' : '🔇 Sound Off'}
+              {soundEnabled ? t('soundOn') : t('soundOff')}
             </button>
             <span className={`badge ${status === 'connected' ? 'badge-live' : ''}`}>
-              {status === 'connected' ? 'Live' : 'Connecting...'}
+              {status === 'connected' ? t('liveBadge') : t('connectingBadge')}
             </span>
           </div>
         </header>
         <div className="stage-question-center">
           <span className="badge" style={{ fontSize: '1.1rem', marginBottom: 18 }}>
-            Doors Locked — Starting in a Moment
+            {t('doorsLocked')}
           </span>
-          <h2 className="stage-question-text">Eyes Up! Question 1 Is Coming Up</h2>
+          <h2 className="stage-question-text">{t('eyesUpTitle')}</h2>
           <p style={{ fontSize: '1.7rem', color: 'var(--text-muted)', marginTop: 20 }}>
-            <strong style={{ color: 'var(--accent-gold)' }}>{connectedPlayers}</strong> / {playerCount}{' '}
-            players connected
+            <strong style={{ color: 'var(--accent-gold)' }}>{connectedPlayers}</strong> /{' '}
+            {t('playersConnectedCount', { connected: '', total: playerCount }).replace(/^\s*\/\s*/, '')}
           </p>
         </div>
       </main>
@@ -304,8 +356,13 @@ export default function StagePage() {
         </div>
 
         <header className="stage-topbar" style={{ position: 'relative', zIndex: 3 }}>
-          <h1 style={{ margin: 0, fontSize: '2.1rem' }}>{title} — Final Winners</h1>
-          <span className="badge">Congratulations!</span>
+          <h1 style={{ margin: 0, fontSize: '2rem' }}>
+            {displayTitle} — {t('finalWinners')}
+          </h1>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            {renderStageLanguagePill()}
+            <span className="badge">{t('congratulations')}</span>
+          </div>
         </header>
 
         <div className="podium-stage">
@@ -345,7 +402,7 @@ export default function StagePage() {
                 <span>#{entry.rank}</span>
                 <span>{entry.nickname}</span>
                 <span style={{ color: 'var(--text-muted)', fontSize: '1.1rem' }}>
-                  {entry.correctCount} right
+                  {entry.correctCount} {t('rightSuffix')}
                 </span>
                 <span style={{ textAlign: 'right' }}>{entry.score.toLocaleString()} pts</span>
               </div>
@@ -369,23 +426,24 @@ export default function StagePage() {
     return (
       <main className="stage-page ambient-backdrop">
         <header className="stage-topbar">
-          <div className="stage-counter">
-            Top 5 Standings — After Q{qNum} / {totalQ}
+          <div className="stage-counter">{t('top5Standings', { q: qNum, total: totalQ })}</div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            {renderStageLanguagePill()}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowLeaderboardInReveal(false)}
+            >
+              {t('showAnswerBreakdown')}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowLeaderboardInReveal(false)}
-          >
-            Show Answer Breakdown
-          </button>
         </header>
 
         <div className="stage-question-center" style={{ justifyContent: 'flex-start', paddingTop: 24 }}>
           <div className="leaderboard-list">
             {top5.length === 0 ? (
               <div className="card" style={{ textAlign: 'center', fontSize: '1.4rem' }}>
-                No scores recorded yet.
+                {t('noScoresYet')}
               </div>
             ) : (
               top5.map((row, idx) => (
@@ -400,7 +458,9 @@ export default function StagePage() {
                   <span>{row.nickname}</span>
                   <span>
                     {row.rankDelta > 0 && <span className="rank-delta-up">▲ {row.rankDelta}</span>}
-                    {row.rankDelta < 0 && <span className="rank-delta-down">▼ {Math.abs(row.rankDelta)}</span>}
+                    {row.rankDelta < 0 && (
+                      <span className="rank-delta-down">▼ {Math.abs(row.rankDelta)}</span>
+                    )}
                     {row.rankDelta === 0 && <span className="rank-delta-flat">—</span>}
                   </span>
                   <span style={{ textAlign: 'right' }}>{row.score.toLocaleString()} pts</span>
@@ -420,19 +480,25 @@ export default function StagePage() {
         ? 'linear-gradient(90deg, #FFB703, #F97316)'
         : 'linear-gradient(90deg, #F43F5E, #E11D48)';
 
+  const qPrimaryLang = stageMode === 'both' ? (lang === 'fr' ? 'fr' : 'en') : stageMode;
+  const qSecondaryLang = qPrimaryLang === 'en' ? 'fr' : 'en';
+  const qPrimaryText = q ? pickLocalizedText(q, qPrimaryLang) : t('loadingQuestion');
+  const qSecondaryText =
+    q && stageMode === 'both' ? pickLocalizedText(q, qSecondaryLang) : '';
+  const showQSub = Boolean(qSecondaryText && qSecondaryText !== qPrimaryText);
+
   return (
     <main className="stage-page ambient-backdrop">
       <header className="stage-topbar">
-        <div className="stage-counter">
-          Question {qNum} / {totalQ}
-        </div>
+        <div className="stage-counter">{t('questionOf', { current: qNum, total: totalQ })}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {renderStageLanguagePill()}
           {activeState === SESSION_STATES.QUESTION_PREVIEW && (
-            <span className="badge">Read the Screen!</span>
+            <span className="badge">{t('readTheScreen')}</span>
           )}
           {activeState === SESSION_STATES.QUESTION_ACTIVE && (
             <span className="badge badge-live" style={{ fontSize: '1.05rem' }}>
-              ⏱ {secondsLeft}s left
+              {t('secondsLeft', { secs: secondsLeft })}
             </span>
           )}
           {activeState === SESSION_STATES.QUESTION_REVEAL && (
@@ -441,13 +507,11 @@ export default function StagePage() {
               className="btn btn-primary"
               onClick={() => setShowLeaderboardInReveal(true)}
             >
-              Show Top 5 Leaderboard
+              {t('showTop5')}
             </button>
           )}
         </div>
-        <div className="stage-answered">
-          {answered} / {denom} answered
-        </div>
+        <div className="stage-answered">{t('answeredCount', { answered, total: denom })}</div>
       </header>
 
       {activeState === SESSION_STATES.QUESTION_ACTIVE && (
@@ -460,7 +524,8 @@ export default function StagePage() {
       )}
 
       <section className="stage-question-center">
-        <h2 className="stage-question-text">{q?.text || 'Loading question...'}</h2>
+        <h2 className="stage-question-text">{qPrimaryText}</h2>
+        {showQSub && <p className="stage-question-sub">{qSecondaryText}</p>}
         {activeState === SESSION_STATES.QUESTION_PREVIEW && (
           <div key={previewSecs} className="preview-countdown-pill">
             {previewSecs}
@@ -477,6 +542,10 @@ export default function StagePage() {
           const votes = distribution[opt.symbol] || 0;
           const pct = totalDistVotes > 0 ? Math.round((votes / totalDistVotes) * 100) : 0;
 
+          const optPrimary = pickLocalizedText(opt, qPrimaryLang);
+          const optSecondary = stageMode === 'both' ? pickLocalizedText(opt, qSecondaryLang) : '';
+          const showOptSub = Boolean(optSecondary && optSecondary !== optPrimary);
+
           return (
             <div
               key={opt.symbol}
@@ -485,7 +554,10 @@ export default function StagePage() {
             >
               {isReveal && <div className="stage-option-fill-bar" style={{ width: `${pct}%` }} />}
               <SymbolIcon symbolId={opt.symbol} size={46} />
-              <div className="stage-option-text">{opt.text}</div>
+              <div className="stage-option-text">
+                <div>{optPrimary}</div>
+                {showOptSub && <div className="stage-option-sub">{optSecondary}</div>}
+              </div>
               {isReveal && (
                 <div className="stage-option-pct">
                   {isWinner ? '✓ ' : ''}

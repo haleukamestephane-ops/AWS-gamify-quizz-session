@@ -49,6 +49,7 @@ export class GameEngine {
     if (!question) return null;
     const base = {
       text: question.text,
+      translations: question.translations || null,
       options: question.options,
       durationMs: question.durationMs,
     };
@@ -140,6 +141,7 @@ export class GameEngine {
       type: 'STATE_SYNC',
       sessionId: session.sessionId,
       title: session.title,
+      titleTranslations: session.titleTranslations || null,
       joinCode: session.joinCode,
       state: session.state,
       questionIndex: qIdx,

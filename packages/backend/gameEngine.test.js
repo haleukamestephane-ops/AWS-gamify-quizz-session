@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import { SESSION_STATES, TRANSITION_ACTIONS } from '@aws-gamify/shared';
 import { createMemoryStore } from './store.js';
 import { createQuizServer } from './app.js';
+import { translateBatch } from './translate.js';
 
 async function startTestServer() {
   const store = createMemoryStore();
@@ -281,4 +282,101 @@ test('POST /api/sessions requires matching hostKey when adminAccessKey is config
     body: JSON.stringify({ title: 'Authorized Quiz', hostKey: 'super-secret-host-key' }),
   });
   assert.equal(okRes.status, 201);
+});
+
+test('bilingual question upload and admin translate endpoint', async (t) => {
+  const store = createMemoryStore();
+  const ctx = createQuizServer({
+    store,
+    translateImpl: async ({ texts, targetLang }) => texts.map((txt) => `[${targetLang}] ${txt}`),
+  });
+  await new Promise((resolve) => ctx.server.listen(0, '127.0.0.1', resolve));
+  const addr = ctx.server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  t.after(() => {
+    ctx.gameEngine.destroy();
+    ctx.wsHub.stopHeartbeat();
+    ctx.wss.close();
+    ctx.server.close();
+  });
+
+  const createRes = await fetch(`${baseUrl}/api/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Bilingual Quiz',
+      titleTranslations: { en: 'Bilingual Quiz', fr: 'Quiz Bilingue' },
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const { sessionId, adminToken } = await createRes.json();
+
+  const trRes = await fetch(`${baseUrl}/api/sessions/${sessionId}/translate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({
+      sourceLang: 'en',
+      targetLang: 'fr',
+      texts: ['What is cloud computing?'],
+    }),
+  });
+  assert.equal(trRes.status, 200);
+  const trBody = await trRes.json();
+  assert.deepEqual(trBody.translations, ['[fr] What is cloud computing?']);
+
+  const qRes = await fetch(`${baseUrl}/api/sessions/${sessionId}/questions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({
+      questions: [
+        {
+          text: { en: 'What is S3?', fr: "Qu'est-ce que S3 ?" },
+          durationMs: 8000,
+          correctSymbol: 'TRIANGLE',
+          options: [
+            { symbol: 'TRIANGLE', text: { en: 'Object Storage', fr: 'Stockage objet' } },
+            { symbol: 'DIAMOND', text: { en: 'Database', fr: 'Base de données' } },
+            { symbol: 'CIRCLE', text: { en: 'Firewall', fr: 'Pare-feu' } },
+            { symbol: 'SQUARE', text: { en: 'DNS', fr: 'DNS' } },
+          ],
+        },
+      ],
+    }),
+  });
+  assert.equal(qRes.status, 200);
+  const saved = await qRes.json();
+  assert.equal(saved.questions[0].translations.fr, "Qu'est-ce que S3 ?");
+  assert.equal(saved.questions[0].options[0].translations.fr, 'Stockage objet');
+
+  // Verify translateBatch caches and parses provider response
+  let calls = 0;
+  const mockFetch = async () => {
+    calls += 1;
+    return {
+      ok: true,
+      json: async () => [[['Bonjour tout le monde']]],
+    };
+  };
+  const firstBatch = await translateBatch({
+    texts: ['Hello everyone'],
+    sourceLang: 'en',
+    targetLang: 'fr',
+    fetchImpl: mockFetch,
+  });
+  const secondBatch = await translateBatch({
+    texts: ['Hello everyone'],
+    sourceLang: 'en',
+    targetLang: 'fr',
+    fetchImpl: mockFetch,
+  });
+  assert.deepEqual(firstBatch, ['Bonjour tout le monde']);
+  assert.deepEqual(secondBatch, ['Bonjour tout le monde']);
+  assert.equal(calls, 1);
 });

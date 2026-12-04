@@ -64,35 +64,63 @@ export const TIMING = Object.freeze({
 export const SAMPLE_AWS_QUESTIONS = [
   {
     text: 'Which planet in our solar system has the most confirmed moons?',
+    translations: {
+      en: 'Which planet in our solar system has the most confirmed moons?',
+      fr: 'Quelle planète de notre système solaire possède le plus de lunes confirmées ?',
+    },
     durationMs: 8000,
     correctSymbol: 'TRIANGLE',
     options: [
-      { symbol: 'TRIANGLE', text: 'Saturn' },
-      { symbol: 'DIAMOND', text: 'Jupiter' },
-      { symbol: 'CIRCLE', text: 'Uranus' },
-      { symbol: 'SQUARE', text: 'Neptune' },
+      { symbol: 'TRIANGLE', text: 'Saturn', translations: { en: 'Saturn', fr: 'Saturne' } },
+      { symbol: 'DIAMOND', text: 'Jupiter', translations: { en: 'Jupiter', fr: 'Jupiter' } },
+      { symbol: 'CIRCLE', text: 'Uranus', translations: { en: 'Uranus', fr: 'Uranus' } },
+      { symbol: 'SQUARE', text: 'Neptune', translations: { en: 'Neptune', fr: 'Neptune' } },
     ],
   },
   {
     text: 'What does HTTP status code 404 mean when you visit a web page?',
+    translations: {
+      en: 'What does HTTP status code 404 mean when you visit a web page?',
+      fr: 'Que signifie le code HTTP 404 lorsque vous visitez une page web ?',
+    },
     durationMs: 8000,
     correctSymbol: 'DIAMOND',
     options: [
-      { symbol: 'TRIANGLE', text: 'Server Overloaded' },
-      { symbol: 'DIAMOND', text: 'Page Not Found' },
-      { symbol: 'CIRCLE', text: 'Access Forbidden' },
-      { symbol: 'SQUARE', text: 'Request Timed Out' },
+      {
+        symbol: 'TRIANGLE',
+        text: 'Server Overloaded',
+        translations: { en: 'Server Overloaded', fr: 'Serveur surchargé' },
+      },
+      {
+        symbol: 'DIAMOND',
+        text: 'Page Not Found',
+        translations: { en: 'Page Not Found', fr: 'Page introuvable' },
+      },
+      {
+        symbol: 'CIRCLE',
+        text: 'Access Forbidden',
+        translations: { en: 'Access Forbidden', fr: 'Accès interdit' },
+      },
+      {
+        symbol: 'SQUARE',
+        text: 'Request Timed Out',
+        translations: { en: 'Request Timed Out', fr: 'Délai dépassé' },
+      },
     ],
   },
   {
     text: 'Which city hosted the first modern Olympic Games in 1896?',
+    translations: {
+      en: 'Which city hosted the first modern Olympic Games in 1896?',
+      fr: 'Quelle ville a accueilli les premiers Jeux olympiques modernes en 1896 ?',
+    },
     durationMs: 8000,
     correctSymbol: 'CIRCLE',
     options: [
-      { symbol: 'TRIANGLE', text: 'Paris' },
-      { symbol: 'DIAMOND', text: 'Rome' },
-      { symbol: 'CIRCLE', text: 'Athens' },
-      { symbol: 'SQUARE', text: 'London' },
+      { symbol: 'TRIANGLE', text: 'Paris', translations: { en: 'Paris', fr: 'Paris' } },
+      { symbol: 'DIAMOND', text: 'Rome', translations: { en: 'Rome', fr: 'Rome' } },
+      { symbol: 'CIRCLE', text: 'Athens', translations: { en: 'Athens', fr: 'Athènes' } },
+      { symbol: 'SQUARE', text: 'London', translations: { en: 'London', fr: 'Londres' } },
     ],
   },
 ];

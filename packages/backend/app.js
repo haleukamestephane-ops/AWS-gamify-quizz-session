@@ -5,15 +5,17 @@ import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import {
   SESSION_STATES,
-  SAMPLE_AWS_QUESTIONS,
+  SAMPLE_QUESTIONS,
   SYMBOL_IDS,
   TIMING,
+  normalizeBilingualField,
   sanitizeNickname,
 } from '@aws-gamify/shared';
 import { signToken, verifyToken, hashSecret } from './auth.js';
 import { getStore } from './store.js';
 import { WsHub } from './wsHub.js';
 import { GameEngine } from './gameEngine.js';
+import { translateBatch } from './translate.js';
 
 function randomJoinCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -42,7 +44,8 @@ function validateQuestionsPayload(rawQuestions) {
   const normalized = [];
   for (let i = 0; i < rawQuestions.length; i += 1) {
     const q = rawQuestions[i];
-    if (!q || typeof q.text !== 'string' || !q.text.trim()) {
+    const qField = normalizeBilingualField(q?.text, q?.translations);
+    if (!q || !qField.text) {
       return { ok: false, error: `Question #${i + 1} is missing text` };
     }
     if (!SYMBOL_IDS.includes(q.correctSymbol)) {
@@ -54,10 +57,11 @@ function validateQuestionsPayload(rawQuestions) {
 
     const optBySym = new Map();
     for (const opt of q.options) {
-      if (!opt || !SYMBOL_IDS.includes(opt.symbol) || typeof opt.text !== 'string' || !opt.text.trim()) {
+      const optField = normalizeBilingualField(opt?.text, opt?.translations);
+      if (!opt || !SYMBOL_IDS.includes(opt.symbol) || !optField.text) {
         return { ok: false, error: `Question #${i + 1} has an invalid option` };
       }
-      optBySym.set(opt.symbol, opt.text.trim());
+      optBySym.set(opt.symbol, optField);
     }
     if (optBySym.size !== 4) {
       return { ok: false, error: `Question #${i + 1} must include all 4 unique symbols` };
@@ -70,13 +74,18 @@ function validateQuestionsPayload(rawQuestions) {
     );
 
     normalized.push({
-      text: q.text.trim(),
+      text: qField.text,
+      translations: qField.translations,
       durationMs,
       correctSymbol: q.correctSymbol,
-      options: SYMBOL_IDS.map((sym) => ({
-        symbol: sym,
-        text: optBySym.get(sym),
-      })),
+      options: SYMBOL_IDS.map((sym) => {
+        const field = optBySym.get(sym);
+        return {
+          symbol: sym,
+          text: field.text,
+          translations: field.translations,
+        };
+      }),
     });
   }
 
@@ -148,10 +157,12 @@ export function createQuizServer(options = {}) {
         });
       }
 
-      const title =
-        typeof req.body?.title === 'string' && req.body.title.trim()
-          ? req.body.title.trim().slice(0, 80)
-          : 'Live Quiz Show';
+      const titleField = normalizeBilingualField(req.body?.title, req.body?.titleTranslations);
+      const title = (titleField.text || 'Live Quiz Show').slice(0, 80);
+      const titleTranslations = {
+        en: (titleField.translations.en || title).slice(0, 80),
+        fr: (titleField.translations.fr || '').slice(0, 80),
+      };
 
       const sessionId = randomSessionId();
       const joinCode = randomJoinCode();
@@ -161,6 +172,7 @@ export function createQuizServer(options = {}) {
         sessionId,
         joinCode,
         title,
+        titleTranslations,
         state: SESSION_STATES.DRAFT,
         currentQuestionIndex: 0,
         questionStartedAt: null,
@@ -170,7 +182,7 @@ export function createQuizServer(options = {}) {
       };
 
       await store.createSession(session);
-      await store.setQuestions(sessionId, SAMPLE_AWS_QUESTIONS);
+      await store.setQuestions(sessionId, SAMPLE_QUESTIONS);
 
       const adminToken = signToken({
         role: 'ADMIN',
@@ -220,6 +232,7 @@ export function createQuizServer(options = {}) {
           sessionId: req.session.sessionId,
           joinCode: req.session.joinCode,
           title: req.session.title,
+          titleTranslations: req.session.titleTranslations || null,
           state: req.session.state,
           currentQuestionIndex: req.session.currentQuestionIndex,
         },
@@ -232,11 +245,44 @@ export function createQuizServer(options = {}) {
     }
   });
 
+  app.post('/api/sessions/:sessionId/translate', requireAdmin, async (req, res) => {
+    try {
+      const { texts, sourceLang, targetLang } = req.body || {};
+      const runner = options.translateImpl || translateBatch;
+      const translations = await runner({ texts, sourceLang, targetLang });
+      return res.json({ ok: true, sourceLang, targetLang, translations });
+    } catch (err) {
+      if (err.message === 'UNSUPPORTED_LANGUAGE' || err.message === 'INVALID_TEXTS_ARRAY' || err.message === 'TOO_MANY_ITEMS') {
+        return res.status(400).json({ error: err.message });
+      }
+      if (err.message === 'TRANSLATION_UNAVAILABLE') {
+        return res.status(503).json({
+          error: 'TRANSLATION_UNAVAILABLE',
+          message: 'Automatic translation service is temporarily unreachable. You can fill in the translation manually.',
+        });
+      }
+      console.error('[POST /api/sessions/:id/translate]', err);
+      return res.status(500).json({ error: 'INTERNAL_ERROR' });
+    }
+  });
+
   app.post('/api/sessions/:sessionId/questions', requireAdmin, async (req, res) => {
     try {
       const check = validateQuestionsPayload(req.body?.questions);
       if (!check.ok) {
         return res.status(400).json({ error: check.error });
+      }
+      if (req.body?.title || req.body?.titleTranslations) {
+        const titleField = normalizeBilingualField(req.body?.title, req.body?.titleTranslations);
+        if (titleField.text) {
+          await store.updateSession(req.params.sessionId, {
+            title: titleField.text.slice(0, 80),
+            titleTranslations: {
+              en: (titleField.translations.en || titleField.text).slice(0, 80),
+              fr: (titleField.translations.fr || '').slice(0, 80),
+            },
+          });
+        }
       }
       await store.setQuestions(req.params.sessionId, check.questions);
       await gameEngine.broadcastStateSync(req.params.sessionId);
@@ -263,7 +309,10 @@ export function createQuizServer(options = {}) {
 
       const sanitized = sanitizeNickname(req.body?.nickname);
       if (!sanitized.ok) {
-        return res.status(400).json({ error: sanitized.error });
+        return res.status(400).json({
+          error: sanitized.code || 'NICKNAME_INVALID',
+          message: sanitized.error,
+        });
       }
 
       const playerId = `p_${crypto.randomBytes(6).toString('hex')}`;

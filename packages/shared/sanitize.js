@@ -25,24 +25,32 @@ const PROFANITY_BLOCKLIST = [
  */
 export function sanitizeNickname(raw) {
   if (typeof raw !== 'string') {
-    return { ok: false, error: 'Nickname must be text' };
+    return { ok: false, code: 'NICKNAME_INVALID', error: 'Nickname must be text' };
   }
 
   const cleaned = raw
-    .replace(/[^a-zA-Z0-9 _-]/g, '')
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 18)
     .trim();
 
   if (cleaned.length < 2) {
-    return { ok: false, error: 'Nickname must be at least 2 valid characters' };
+    return {
+      ok: false,
+      code: 'NICKNAME_TOO_SHORT',
+      error: 'Nickname must be at least 2 valid characters',
+    };
   }
 
   const collapsedLower = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
   for (const term of PROFANITY_BLOCKLIST) {
     if (collapsedLower.includes(term)) {
-      return { ok: false, error: 'Please choose an event-appropriate nickname' };
+      return {
+        ok: false,
+        code: 'NICKNAME_PROFANE',
+        error: 'Please choose an event-appropriate nickname',
+      };
     }
   }
 

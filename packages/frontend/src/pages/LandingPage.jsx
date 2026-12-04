@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, savePlayerSession } from '../lib/api.js';
+import { LanguageSwitcher, useLanguage } from '../lib/i18n.jsx';
 import { SymbolIcon } from '../components/SymbolIcon.jsx';
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { t, tError } = useLanguage();
 
   const [joinCode, setJoinCode] = useState('');
   const [nickname, setNickname] = useState('');
@@ -16,7 +18,7 @@ export default function LandingPage() {
     setJoinError('');
     const code = joinCode.trim();
     if (!code) {
-      setJoinError('Enter the 6-character room code shown on stage.');
+      setJoinError(t('enterRoomCodeError'));
       return;
     }
 
@@ -42,15 +44,7 @@ export default function LandingPage() {
 
       navigate(`/play/${targetSessionId}`);
     } catch (err) {
-      if (err.message === 'REGISTRATION_CLOSED') {
-        setJoinError('Registration is closed for this room. Only already-registered players can reconnect.');
-      } else if (err.message === 'NICKNAME_TAKEN') {
-        setJoinError('This nickname is already taken. Please choose another one.');
-      } else if (err.message === 'SESSION_NOT_FOUND') {
-        setJoinError('Room code not found. Double-check the projector screen.');
-      } else {
-        setJoinError(err.message || 'Unable to join room.');
-      }
+      setJoinError(tError(err.message));
     } finally {
       setJoining(false);
     }
@@ -58,6 +52,10 @@ export default function LandingPage() {
 
   return (
     <main className="landing-page ambient-backdrop">
+      <div style={{ position: 'absolute', top: 18, right: 20, zIndex: 5 }}>
+        <LanguageSwitcher />
+      </div>
+
       <div className="floating-shapes" aria-hidden="true">
         <div className="floating-shape" style={{ top: '10%', left: '8%' }}>
           <SymbolIcon symbolId="TRIANGLE" size={64} color="#E11D48" />
@@ -74,13 +72,12 @@ export default function LandingPage() {
       </div>
 
       <header className="landing-header">
-        <span className="badge">Live Interactive Quiz</span>
+        <span className="badge">{t('liveQuizBadge')}</span>
         <h1>
-          Ready to <span style={{ color: 'var(--accent-gold)' }}>Play Live?</span>
+          {t('landingTitlePre')}{' '}
+          <span style={{ color: 'var(--accent-gold)' }}>{t('landingTitleHighlight')}</span>
         </h1>
-        <p>
-          Look at the big screen for the room code, pick your nickname, and answer fast to climb the leaderboard.
-        </p>
+        <p>{t('landingSubtitle')}</p>
       </header>
 
       <section style={{ width: '100%', maxWidth: 440 }}>
@@ -88,24 +85,24 @@ export default function LandingPage() {
           <form className="landing-form" onSubmit={handleJoin}>
             <input
               className="input code-input"
-              placeholder="ROOM CODE"
+              placeholder={t('roomCodePlaceholder')}
               maxLength={12}
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              aria-label="Room Code"
+              aria-label={t('roomCodePlaceholder')}
               autoFocus
             />
             <input
               className="input"
-              placeholder="Your Nickname (max 18)"
+              placeholder={t('nicknamePlaceholder')}
               maxLength={18}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              aria-label="Nickname"
+              aria-label={t('nicknamePlaceholder')}
             />
             {joinError && <div className="error-banner">{joinError}</div>}
             <button className="btn btn-primary" type="submit" disabled={joining}>
-              {joining ? 'Joining Room...' : 'Join Game'}
+              {joining ? t('joiningRoom') : t('joinGame')}
             </button>
           </form>
         </div>

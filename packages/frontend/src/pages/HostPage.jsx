@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, saveAdminToken } from '../lib/api.js';
+import { LanguageSwitcher, useLanguage } from '../lib/i18n.jsx';
 import { SymbolIcon } from '../components/SymbolIcon.jsx';
 
 export default function HostPage() {
   const navigate = useNavigate();
-  const [quizTitle, setQuizTitle] = useState('Live Quiz Show');
+  const { t, tError } = useLanguage();
+
+  const [titleEn, setTitleEn] = useState('Live Quiz Show');
+  const [titleFr, setTitleFr] = useState('Quiz en Direct');
   const [hostKey, setHostKey] = useState('');
   const [requiresHostKey, setRequiresHostKey] = useState(true);
   const [error, setError] = useState('');
@@ -25,29 +29,26 @@ export default function HostPage() {
     e.preventDefault();
     setError('');
     if (requiresHostKey && !hostKey.trim()) {
-      setError('Enter your Host Passcode to create a quiz.');
+      setError(t('enterHostPasscodeError'));
       return;
     }
 
     setCreating(true);
     try {
+      const enVal = titleEn.trim() || titleFr.trim() || 'Live Quiz Show';
+      const frVal = titleFr.trim();
       const created = await apiFetch('/api/sessions', {
         method: 'POST',
         body: JSON.stringify({
-          title: quizTitle.trim() || 'Live Quiz Show',
+          title: enVal,
+          titleTranslations: { en: enVal, fr: frVal },
           hostKey: hostKey.trim(),
         }),
       });
       saveAdminToken(created.sessionId, created.adminToken);
       navigate(`/admin/${created.sessionId}`);
     } catch (err) {
-      if (err.message === 'INVALID_HOST_KEY') {
-        setError('Wrong host passcode. Please check and try again.');
-      } else if (err.message === 'HOST_KEY_NOT_CONFIGURED') {
-        setError('Server is missing ADMIN_ACCESS_KEY in environment variables.');
-      } else {
-        setError(err.message || 'Could not create quiz session.');
-      }
+      setError(tError(err.message));
     } finally {
       setCreating(false);
     }
@@ -55,6 +56,10 @@ export default function HostPage() {
 
   return (
     <main className="landing-page ambient-backdrop">
+      <div style={{ position: 'absolute', top: 18, right: 20, zIndex: 5 }}>
+        <LanguageSwitcher />
+      </div>
+
       <div className="floating-shapes" aria-hidden="true">
         <div className="floating-shape" style={{ top: '12%', left: '10%' }}>
           <SymbolIcon symbolId="TRIANGLE" size={60} color="#E11D48" />
@@ -65,39 +70,44 @@ export default function HostPage() {
       </div>
 
       <header className="landing-header">
-        <span className="badge">Host Studio</span>
+        <span className="badge">{t('hostStudioBadge')}</span>
         <h1>
-          Start a <span style={{ color: 'var(--accent-gold)' }}>Live Quiz</span>
+          {t('hostTitlePre')}{' '}
+          <span style={{ color: 'var(--accent-gold)' }}>{t('hostTitleHighlight')}</span>
         </h1>
-        <p>Give your quiz a name and enter your host passcode to open your control panel.</p>
+        <p>{t('hostSubtitle')}</p>
       </header>
 
-      <section style={{ width: '100%', maxWidth: 440 }}>
+      <section style={{ width: '100%', maxWidth: 460 }}>
         <div className="card">
           <form className="landing-form" onSubmit={handleCreateSession}>
             <input
               className="input"
-              placeholder="Event Title (e.g. Friday Trivia Night)"
+              placeholder={t('eventTitleEnPlaceholder')}
               maxLength={80}
-              value={quizTitle}
-              onChange={(e) => setQuizTitle(e.target.value)}
-              aria-label="Event Title"
+              value={titleEn}
+              onChange={(e) => setTitleEn(e.target.value)}
+              aria-label={t('eventTitleEnPlaceholder')}
+            />
+            <input
+              className="input"
+              placeholder={t('eventTitleFrPlaceholder')}
+              maxLength={80}
+              value={titleFr}
+              onChange={(e) => setTitleFr(e.target.value)}
+              aria-label={t('eventTitleFrPlaceholder')}
             />
             <input
               className="input"
               type="password"
-              placeholder={
-                requiresHostKey
-                  ? 'Host Passcode'
-                  : 'Host Passcode (Optional locally)'
-              }
+              placeholder={requiresHostKey ? t('hostPasscodeRequired') : t('hostPasscodeOptional')}
               value={hostKey}
               onChange={(e) => setHostKey(e.target.value)}
-              aria-label="Host Passcode"
+              aria-label={t('hostPasscodeRequired')}
             />
             {error && <div className="error-banner">{error}</div>}
             <button className="btn btn-primary" type="submit" disabled={creating}>
-              {creating ? 'Opening Studio...' : 'Create Quiz'}
+              {creating ? t('openingStudio') : t('createQuizBtn')}
             </button>
           </form>
         </div>
