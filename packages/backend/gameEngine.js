@@ -104,12 +104,12 @@ export class GameEngine {
       session.state === SESSION_STATES.PODIUM_FINAL;
 
     const counts = this.wsHub.getConnectionCounts(sessionId);
-    const stats =
-      currentQ &&
-      (session.state === SESSION_STATES.QUESTION_ACTIVE ||
-        session.state === SESSION_STATES.QUESTION_REVEAL)
-        ? await this.store.getQuestionAnswerStats(sessionId, qIdx)
-        : { answerCount: 0, distribution: null, byPlayer: {} };
+    let stats = { answerCount: 0, distribution: null, byPlayer: {} };
+    if (currentQ && session.state === SESSION_STATES.QUESTION_REVEAL) {
+      stats = await this.store.getQuestionAnswerStats(sessionId, qIdx);
+    } else if (currentQ && session.state === SESSION_STATES.QUESTION_ACTIVE) {
+      stats.answerCount = await this.store.getQuestionAnswerCount(sessionId, qIdx);
+    }
 
     let leaderboardTop5 = null;
     let podiumTop3 = null;
@@ -173,14 +173,19 @@ export class GameEngine {
       } else {
         const player = await this.store.getPlayer(sessionId, forPlayerId);
         if (player) {
+          const existingAns =
+            stats.byPlayer?.[forPlayerId] ||
+            (session.state === SESSION_STATES.QUESTION_ACTIVE
+              ? await this.store.getPlayerAnswer(sessionId, qIdx, forPlayerId)
+              : null);
           payload.personal = {
             totalScore: player.score,
             streak: player.streak,
             bestStreak: player.bestStreak || player.streak,
             correctCount: player.correctCount,
             totalQuestions,
-            answered: Boolean(stats.byPlayer?.[forPlayerId]),
-            selectedSymbol: stats.byPlayer?.[forPlayerId]?.selectedSymbol || null,
+            answered: Boolean(existingAns),
+            selectedSymbol: existingAns?.selectedSymbol || null,
           };
         }
       }
@@ -511,6 +516,7 @@ export class GameEngine {
       pointsAwarded: scored.pointsAwarded,
       newStreak: scored.newStreak,
       processingLatencyMs,
+      existingPlayer: player,
     });
 
     if (writeRes.duplicate) {
@@ -531,8 +537,8 @@ export class GameEngine {
       questionIndex,
     });
 
-    const counts = this.wsHub.getConnectionCounts(sessionId);
-    if (counts.players > 0 && writeRes.answerCount >= counts.players) {
+    const totalPlayers = await this.store.getPlayerCount(sessionId);
+    if (totalPlayers > 0 && writeRes.answerCount >= totalPlayers) {
       const acquired = await this.store.acquireTimerLock(
         sessionId,
         SESSION_STATES.QUESTION_ACTIVE,

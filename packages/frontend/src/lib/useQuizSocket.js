@@ -80,9 +80,11 @@ export function useQuizSocket({ enabled, urlQuery }) {
                 activeQuestionKeyRef.current = qKey;
                 renderStartRef.current = performance.now();
                 setAnswerAck(null);
+                setLastError(null);
               }
             } else if (msg.state === SESSION_STATES.QUESTION_PREVIEW) {
               setAnswerAck(null);
+              setLastError(null);
             }
             setGameState(msg);
           } else if (msg.type === 'ANSWER_ACK') {

@@ -251,6 +251,14 @@ class MemoryStore {
     };
   }
 
+  async getQuestionAnswerCount(sessionId, questionIndex) {
+    return this.answers.get(`${sessionId}:${questionIndex}`)?.size || 0;
+  }
+
+  async getPlayerAnswer(sessionId, questionIndex, playerId) {
+    return this.answers.get(`${sessionId}:${questionIndex}`)?.get(playerId) || null;
+  }
+
   async getQuestionAnswerStats(sessionId, questionIndex) {
     const key = `${sessionId}:${questionIndex}`;
     const ansMap = this.answers.get(key);
@@ -510,6 +518,7 @@ class RedisStore {
     pointsAwarded,
     newStreak,
     processingLatencyMs,
+    existingPlayer = null,
   }) {
     const lockKey = this._k(sessionId, `q:${questionIndex}:lock:${playerId}`);
     const acquired = await this.client.set(lockKey, '1', 'EX', TTL_SECONDS, 'NX');
@@ -536,12 +545,12 @@ class RedisStore {
     const pKey = this._k(sessionId, 'players');
     const mKey = this._k(sessionId, 'metrics');
 
-    const player = await this.getPlayer(sessionId, playerId);
-    if (player) {
-      player.score += pointsAwarded;
-      player.streak = newStreak;
-      player.bestStreak = Math.max(player.bestStreak || 0, newStreak);
-      if (isCorrect) player.correctCount += 1;
+    const basePlayer = existingPlayer ? { ...existingPlayer } : await this.getPlayer(sessionId, playerId);
+    if (basePlayer) {
+      basePlayer.score += pointsAwarded;
+      basePlayer.streak = newStreak;
+      basePlayer.bestStreak = Math.max(basePlayer.bestStreak || 0, newStreak);
+      if (isCorrect) basePlayer.correctCount += 1;
     }
 
     const multi = this.client
@@ -553,8 +562,8 @@ class RedisStore {
       .hincrby(mKey, 'writeCount', 2)
       .expire(mKey, TTL_SECONDS);
 
-    if (player) {
-      multi.hset(pKey, playerId, JSON.stringify(player));
+    if (basePlayer) {
+      multi.hset(pKey, playerId, JSON.stringify(basePlayer));
     }
     if (typeof processingLatencyMs === 'number') {
       multi.hincrbyfloat(mKey, 'latencySumMs', processingLatencyMs);
@@ -567,8 +576,17 @@ class RedisStore {
       duplicate: false,
       answerRecord,
       answerCount,
-      player,
+      player: basePlayer,
     };
+  }
+
+  async getQuestionAnswerCount(sessionId, questionIndex) {
+    return this.client.hlen(this._k(sessionId, `q:${questionIndex}:ans`));
+  }
+
+  async getPlayerAnswer(sessionId, questionIndex, playerId) {
+    const raw = await this.client.hget(this._k(sessionId, `q:${questionIndex}:ans`), playerId);
+    return raw ? JSON.parse(raw) : null;
   }
 
   async getQuestionAnswerStats(sessionId, questionIndex) {

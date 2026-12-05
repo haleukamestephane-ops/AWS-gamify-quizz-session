@@ -4,9 +4,15 @@ import { SESSION_STATES, SYMBOL_IDS, TRANSITION_ACTIONS } from '../packages/shar
 import { createQuizServer } from '../packages/backend/app.js';
 import { createMemoryStore } from '../packages/backend/store.js';
 
-const PLAYER_COUNT = Number(process.env.LOAD_PLAYERS || 300);
+const PLAYER_COUNT = Number(process.env.LOAD_PLAYERS || 500);
 const TARGET_HTTP = process.env.TARGET_HTTP || '';
 const TARGET_WS = process.env.TARGET_WS || '';
+
+function percentile(sortedNums, p) {
+  if (sortedNums.length === 0) return 0;
+  const idx = Math.min(sortedNums.length - 1, Math.floor((p / 100) * sortedNums.length));
+  return sortedNums[idx];
+}
 
 async function startEmbeddedIfNeeded() {
   if (TARGET_HTTP && TARGET_WS) {
@@ -14,7 +20,7 @@ async function startEmbeddedIfNeeded() {
   }
   const store = createMemoryStore();
   const ctx = createQuizServer({ store });
-  await new Promise((resolve) => ctx.server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => ctx.server.listen(0, '127.0.0.1', 1024, resolve));
   const { port } = ctx.server.address();
   return {
     httpBase: `http://127.0.0.1:${port}`,
@@ -28,7 +34,7 @@ async function startEmbeddedIfNeeded() {
   };
 }
 
-async function postJson(url, body, bearer = '') {
+async function postJson(url, body, bearer = '', expectedStatus = null) {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -38,6 +44,10 @@ async function postJson(url, body, bearer = '') {
     body: JSON.stringify(body),
   });
   const data = await res.json();
+  if (expectedStatus !== null) {
+    assert.equal(res.status, expectedStatus, `Expected ${expectedStatus} on ${url}, got ${res.status}`);
+    return data;
+  }
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} on ${url}: ${JSON.stringify(data)}`);
   }
@@ -53,7 +63,7 @@ async function run() {
 
     // 1. Create session & open lobby
     const session = await postJson(`${env.httpBase}/api/sessions`, {
-      title: `Load Test (${PLAYER_COUNT} Players)`,
+      title: `Stress Test (${PLAYER_COUNT} Players)`,
     });
     const { sessionId, adminToken } = session;
 
@@ -63,7 +73,7 @@ async function run() {
       adminToken,
     );
 
-    // 2. Register 300 virtual players in batched concurrency of 50
+    // 2. Register virtual players in batches of 50
     const regStart = performance.now();
     const players = [];
     for (let i = 0; i < PLAYER_COUNT; i += 50) {
@@ -81,6 +91,19 @@ async function run() {
       `[LoadTest] Registered ${players.length} players in ${Math.round(performance.now() - regStart)}ms`,
     );
 
+    // Verify duplicate nickname rejection under concurrency
+    const dupProbes = await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        postJson(
+          `${env.httpBase}/api/sessions/${sessionId}/register`,
+          { nickname: `student_${idx + 1}` },
+          '',
+          409,
+        ),
+      ),
+    );
+    assert.ok(dupProbes.every((d) => d.error === 'NICKNAME_TAKEN'));
+
     // 3. Freeze lobby
     await postJson(
       `${env.httpBase}/api/sessions/${sessionId}/transition`,
@@ -88,8 +111,19 @@ async function run() {
       adminToken,
     );
 
-    // 4. Connect 300 WebSockets (in batches of 50 to respect Windows loopback SYN backlog)
+    // 4. Connect Stage + Admin + all player WebSockets
     const wsStart = performance.now();
+    const stageSocket = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(`${env.wsBase}?sessionId=${encodeURIComponent(sessionId)}&role=STAGE`);
+      const states = [];
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString('utf8'));
+        if (msg.type === 'STATE_SYNC') states.push(msg);
+      });
+      ws.once('open', () => resolve({ ws, states }));
+      ws.once('error', reject);
+    });
+
     const sockets = [];
     for (let i = 0; i < players.length; i += 50) {
       const batch = players.slice(i, i + 50).map(
@@ -99,17 +133,27 @@ async function run() {
             const state = {
               player: p,
               ws,
-              acks: [],
-              reveals: [],
-              activeReceived: false,
+              acksByQ: new Map(),
+              revealsByQ: new Map(),
+              activeQs: new Set(),
+              podiumMsg: null,
+              ackTimes: [],
             };
             ws.on('message', (raw) => {
               const msg = JSON.parse(raw.toString('utf8'));
               if (msg.type === 'ANSWER_ACK') {
-                state.acks.push(msg);
+                if (!state.acksByQ.has(msg.questionIndex)) {
+                  state.acksByQ.set(msg.questionIndex, msg);
+                  state.ackTimes.push(performance.now());
+                }
               } else if (msg.type === 'STATE_SYNC') {
-                if (msg.state === SESSION_STATES.QUESTION_ACTIVE) state.activeReceived = true;
-                if (msg.state === SESSION_STATES.QUESTION_REVEAL) state.reveals.push(msg);
+                if (msg.state === SESSION_STATES.QUESTION_ACTIVE) {
+                  state.activeQs.add(msg.questionIndex);
+                } else if (msg.state === SESSION_STATES.QUESTION_REVEAL) {
+                  state.revealsByQ.set(msg.questionIndex, msg);
+                } else if (msg.state === SESSION_STATES.PODIUM_FINAL) {
+                  state.podiumMsg = msg;
+                }
               }
             });
             ws.once('open', () => resolve(state));
@@ -119,89 +163,122 @@ async function run() {
       sockets.push(...(await Promise.all(batch)));
     }
     console.log(
-      `[LoadTest] Connected ${sockets.length} WebSockets in ${Math.round(performance.now() - wsStart)}ms`,
+      `[LoadTest] Connected ${sockets.length} player sockets + stage in ${Math.round(performance.now() - wsStart)}ms`,
     );
 
-    // 5. Start question -> preview -> active
-    await postJson(
-      `${env.httpBase}/api/sessions/${sessionId}/transition`,
-      { action: TRANSITION_ACTIONS.START_QUESTION },
-      adminToken,
-    );
-    await postJson(
-      `${env.httpBase}/api/sessions/${sessionId}/transition`,
-      { action: TRANSITION_ACTIONS.START_QUESTION },
-      adminToken,
-    );
+    // Run 2 full question rounds at full concurrency
+    for (let qIdx = 0; qIdx < 2; qIdx += 1) {
+      const action =
+        qIdx === 0 ? TRANSITION_ACTIONS.START_QUESTION : TRANSITION_ACTIONS.NEXT_QUESTION;
+      await postJson(
+        `${env.httpBase}/api/sessions/${sessionId}/transition`,
+        { action },
+        adminToken,
+      );
+      await postJson(
+        `${env.httpBase}/api/sessions/${sessionId}/transition`,
+        { action: TRANSITION_ACTIONS.START_QUESTION },
+        adminToken,
+      );
 
-    // Wait briefly for QUESTION_ACTIVE fan-out
-    await new Promise((r) => setTimeout(r, 150));
+      // Wait until all sockets receive QUESTION_ACTIVE
+      const activeDeadline = Date.now() + 6000;
+      while (Date.now() < activeDeadline) {
+        if (sockets.every((s) => s.activeQs.has(qIdx))) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      const activeHits = sockets.filter((s) => s.activeQs.has(qIdx)).length;
+      assert.equal(activeHits, PLAYER_COUNT, `Q${qIdx + 1}: Not all sockets got QUESTION_ACTIVE`);
 
-    const activeBroadcastHits = sockets.filter((s) => s.activeReceived).length;
-    console.log(`[LoadTest] QUESTION_ACTIVE received by ${activeBroadcastHits}/${PLAYER_COUNT}`);
-    assert.equal(activeBroadcastHits, PLAYER_COUNT, 'Not all sockets received QUESTION_ACTIVE');
-
-    // 6. Fire 300 simultaneous SUBMIT_ANSWER events + 300 duplicate replay probes
-    const submitStart = performance.now();
-    await Promise.all(
-      sockets.map((s, idx) => {
-        const chosen = SYMBOL_IDS[idx % 4];
-        const elapsed = 300 + ((idx * 17) % 4500);
-        const payload = JSON.stringify({
-          action: 'SUBMIT_ANSWER',
-          sessionId,
-          questionIndex: 0,
-          selectedSymbol: chosen,
-          timeElapsedMs: elapsed,
-        });
-        // Send real answer + immediate duplicate replay to verify atomic idempotency
-        s.ws.send(payload);
+      // Fire simultaneous SUBMIT_ANSWER + duplicate replay probe
+      const burstStart = performance.now();
+      for (let i = 0; i < sockets.length; i += 1) {
+        const s = sockets[i];
+        const chosen = SYMBOL_IDS[(i + qIdx) % 4];
+        const elapsed = 250 + ((i * 19) % 4500);
         s.ws.send(
           JSON.stringify({
             action: 'SUBMIT_ANSWER',
             sessionId,
-            questionIndex: 0,
-            selectedSymbol: SYMBOL_IDS[(idx + 1) % 4],
+            questionIndex: qIdx,
+            selectedSymbol: chosen,
+            timeElapsedMs: elapsed,
+          }),
+        );
+        // Immediate duplicate replay probe
+        s.ws.send(
+          JSON.stringify({
+            action: 'SUBMIT_ANSWER',
+            sessionId,
+            questionIndex: qIdx,
+            selectedSymbol: SYMBOL_IDS[(i + qIdx + 1) % 4],
             timeElapsedMs: elapsed + 50,
           }),
         );
-        return Promise.resolve();
-      }),
+      }
+
+      const settleDeadline = Date.now() + 10000;
+      while (Date.now() < settleDeadline) {
+        const acked = sockets.filter((s) => s.acksByQ.has(qIdx)).length;
+        const revealed = sockets.filter((s) => s.revealsByQ.has(qIdx)).length;
+        if (acked === PLAYER_COUNT && revealed === PLAYER_COUNT) break;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+
+      const settleMs = Math.round(performance.now() - burstStart);
+      const acked = sockets.filter((s) => s.acksByQ.has(qIdx)).length;
+      const revealed = sockets.filter((s) => s.revealsByQ.has(qIdx)).length;
+      assert.equal(acked, PLAYER_COUNT, `Q${qIdx + 1}: Dropped ANSWER_ACK`);
+      assert.equal(revealed, PLAYER_COUNT, `Q${qIdx + 1}: Dropped QUESTION_REVEAL`);
+
+      for (let i = 0; i < sockets.length; i += 1) {
+        assert.equal(sockets[i].acksByQ.get(qIdx)?.lockedSymbol, SYMBOL_IDS[(i + qIdx) % 4]);
+      }
+
+      const sampleReveal = sockets[0].revealsByQ.get(qIdx);
+      const distSum = Object.values(sampleReveal.distribution).reduce((a, b) => a + b, 0);
+      assert.equal(distSum, PLAYER_COUNT, `Q${qIdx + 1}: Distribution sum mismatch`);
+
+      const ackLatencies = sockets
+        .map((s) => Math.round((s.ackTimes[qIdx] || burstStart) - burstStart))
+        .sort((a, b) => a - b);
+
+      console.log(
+        `[LoadTest] Q${qIdx + 1}: ${PLAYER_COUNT}/${PLAYER_COUNT} ACKs & Reveals in ${settleMs}ms | ACK p50=${percentile(ackLatencies, 50)}ms p95=${percentile(ackLatencies, 95)}ms p99=${percentile(ackLatencies, 99)}ms`,
+      );
+    }
+
+    // Finish game -> verify PODIUM_FINAL across Stage + all 500 Players
+    await postJson(
+      `${env.httpBase}/api/sessions/${sessionId}/transition`,
+      { action: TRANSITION_ACTIONS.FINISH_GAME },
+      adminToken,
     );
 
-    // Wait for all ACKs and auto-reveal
-    const waitDeadline = Date.now() + 8000;
-    while (Date.now() < waitDeadline) {
-      const acked = sockets.filter((s) => s.acks.length >= 1).length;
-      const revealed = sockets.filter((s) => s.reveals.length >= 1).length;
-      if (acked === PLAYER_COUNT && revealed === PLAYER_COUNT) break;
-      await new Promise((r) => setTimeout(r, 50));
+    const podiumDeadline = Date.now() + 6000;
+    while (Date.now() < podiumDeadline) {
+      if (sockets.every((s) => Boolean(s.podiumMsg))) break;
+      await new Promise((r) => setTimeout(r, 30));
     }
 
-    const submitDuration = Math.round(performance.now() - submitStart);
-    const ackedCount = sockets.filter((s) => s.acks.length >= 1).length;
-    const revealedCount = sockets.filter((s) => s.reveals.length >= 1).length;
+    const podiumHits = sockets.filter((s) => Boolean(s.podiumMsg)).length;
+    assert.equal(podiumHits, PLAYER_COUNT, 'Not all players received PODIUM_FINAL');
 
-    // Verify locked symbol matches first submission (no overwrite from duplicate replay)
-    for (let i = 0; i < sockets.length; i += 1) {
-      assert.equal(sockets[i].acks[0]?.lockedSymbol, SYMBOL_IDS[i % 4]);
-    }
+    const finalStagePodium = stageSocket.states.find((m) => m.state === SESSION_STATES.PODIUM_FINAL);
+    assert.ok(finalStagePodium, 'Stage socket missed PODIUM_FINAL');
+    assert.equal(finalStagePodium.podiumTop3.length, 3);
+    assert.ok(finalStagePodium.podiumTop3[0].score >= finalStagePodium.podiumTop3[1].score);
+    assert.ok(finalStagePodium.podiumTop3[1].score >= finalStagePodium.podiumTop3[2].score);
 
-    // Verify exact answer distribution count equals PLAYER_COUNT (300, NOT 600)
-    const sampleReveal = sockets[0].reveals[0];
-    const distTotal = Object.values(sampleReveal.distribution).reduce((a, b) => a + b, 0);
+    console.log(
+      `[LoadTest] Top 3 Winners:`,
+      finalStagePodium.podiumTop3.map((w) => `#${w.rank} ${w.nickname} (${w.score} pts)`),
+    );
+    console.log(`[LoadTest] Telemetry:`, finalStagePodium.telemetry);
 
-    console.log(`[LoadTest] 300 ACKs + Reveal settled in ${submitDuration}ms`);
-    console.log(`[LoadTest] ACKs: ${ackedCount}/${PLAYER_COUNT} | Reveals: ${revealedCount}/${PLAYER_COUNT}`);
-    console.log(`[LoadTest] Distribution sum: ${distTotal} (expected ${PLAYER_COUNT})`);
-    console.log(`[LoadTest] Telemetry:`, sampleReveal.telemetry);
-
-    assert.equal(ackedCount, PLAYER_COUNT, 'Dropped ANSWER_ACK packets detected');
-    assert.equal(revealedCount, PLAYER_COUNT, 'Dropped QUESTION_REVEAL packets detected');
-    assert.equal(distTotal, PLAYER_COUNT, 'Idempotency check failed: duplicate answers recorded');
-
+    stageSocket.ws.close();
     for (const s of sockets) s.ws.close();
-    console.log(`[LoadTest] PASSED in ${Math.round(performance.now() - startAll)}ms`);
+    console.log(`[LoadTest] PASSED (${PLAYER_COUNT} players x 2 rounds) in ${Math.round(performance.now() - startAll)}ms`);
   } finally {
     await env.cleanup();
   }
