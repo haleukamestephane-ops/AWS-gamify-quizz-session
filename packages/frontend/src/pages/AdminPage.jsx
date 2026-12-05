@@ -449,8 +449,7 @@ export default function AdminPage() {
             <Link
               className="btn btn-primary"
               to={`/stage/${sessionId}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={`stage-${sessionId}`}
             >
               {t('openBigScreen')}
             </Link>
